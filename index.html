@@ -1,0 +1,3442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XTEerminal — E-Ink XTC / XTCH Binary Workstation</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts: Newsreader (E-Reader Serif), Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap" rel="stylesheet">
+
+  <!-- CDN Libraries: JSZip & PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* ===================================================================== */
+    /* E-INK PAPER THEME TOKENS: DAYLIGHT PEARL / WARM FRONTLIGHT / NIGHT    */
+    /* ===================================================================== */
+    :root {
+      --bg-app: #E8E4DA;
+      --bg-surface: #DFDBD0;
+      --bg-card: #F6F3EC;
+      --ink-primary: #151513;
+      --ink-secondary: #3E3C36;
+      --ink-muted: #666258;
+      --border-ink: #151513;
+      --border-subtle: #969184;
+      --shadow-ink: 2px 2px 0px #151513;
+      --shadow-ink-lg: 4px 4px 0px #151513;
+      --paper-grain: rgba(21, 21, 19, 0.055);
+      --well-bg: #ECE8DF;
+    }
+
+    html.warm {
+      --bg-app: #E4DBC4;
+      --bg-surface: #DAD0B6;
+      --bg-card: #F3ECD7;
+      --ink-primary: #1C1811;
+      --ink-secondary: #473F31;
+      --ink-muted: #6E6451;
+      --border-ink: #1C1811;
+      --border-subtle: #968970;
+      --shadow-ink: 2px 2px 0px #1C1811;
+      --shadow-ink-lg: 4px 4px 0px #1C1811;
+      --paper-grain: rgba(28, 24, 17, 0.06);
+      --well-bg: #EAE1CA;
+    }
+
+    html.dark {
+      --bg-app: #10100F;
+      --bg-surface: #1B1B19;
+      --bg-card: #151513;
+      --ink-primary: #EAE6DC;
+      --ink-secondary: #BDB8AC;
+      --ink-muted: #8A857A;
+      --border-ink: #EAE6DC;
+      --border-subtle: #4A473F;
+      --shadow-ink: 2px 2px 0px #EAE6DC;
+      --shadow-ink-lg: 4px 4px 0px #EAE6DC;
+      --paper-grain: rgba(234, 230, 220, 0.05);
+      --well-bg: #E5E1D8;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      background-image: radial-gradient(var(--paper-grain) 1px, transparent 0);
+      background-size: 4px 4px;
+      color: var(--ink-primary);
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Core E-Ink Card & Surface Primitives */
+    .eink-card {
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-ink);
+      box-shadow: var(--shadow-ink);
+      color: var(--ink-primary);
+    }
+
+    .eink-sub {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-primary);
+    }
+
+    .eink-muted {
+      color: var(--ink-muted);
+    }
+
+    .eink-secondary {
+      color: var(--ink-secondary);
+    }
+
+    /* Tactile E-Ink Mechanical Buttons */
+    .eink-btn {
+      background-color: var(--bg-card);
+      color: var(--ink-primary);
+      border: 1.5px solid var(--border-ink);
+      transition: transform 0.05s steps(2), background-color 0.08s steps(2), color 0.08s steps(2);
+    }
+    .eink-btn:hover:not(:disabled) {
+      background-color: var(--bg-surface);
+    }
+    .eink-btn:active:not(:disabled) {
+      transform: translate(1px, 1px);
+      background-color: var(--ink-primary);
+      color: var(--bg-card);
+    }
+
+    .eink-btn-ink {
+      background-color: var(--ink-primary);
+      color: var(--bg-card);
+      border: 1.5px solid var(--border-ink);
+      transition: transform 0.05s steps(2), opacity 0.08s steps(2);
+    }
+    .eink-btn-ink:hover:not(:disabled) {
+      opacity: 0.88;
+    }
+    .eink-btn-ink:active:not(:disabled) {
+      transform: translate(1px, 1px);
+    }
+
+    .eink-btn-danger {
+      background-color: var(--bg-card);
+      color: var(--ink-primary);
+      border: 1.5px dashed var(--border-ink);
+      transition: transform 0.05s steps(2), background-color 0.08s steps(2), color 0.08s steps(2);
+    }
+    .eink-btn-danger:hover:not(:disabled) {
+      background-color: var(--ink-primary);
+      color: var(--bg-card);
+      border-style: solid;
+    }
+
+    /* Crisp E-Ink Inputs & Selects */
+    .eink-input {
+      background-color: var(--bg-card);
+      color: var(--ink-primary);
+      border: 1.5px solid var(--border-subtle);
+    }
+    .eink-input:focus {
+      outline: none;
+      border-color: var(--border-ink);
+      box-shadow: 2px 2px 0px var(--border-ink);
+    }
+
+    /* 1-Bit Checkerboard Dithered Separator Rule */
+    .eink-dither-bar {
+      height: 4px;
+      background-image:
+        linear-gradient(45deg, var(--ink-primary) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--ink-primary) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--ink-primary) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--ink-primary) 75%);
+      background-size: 4px 4px;
+      background-position: 0 0, 0 2px, 2px -2px, -2px 0;
+      opacity: 0.35;
+    }
+
+    /* Custom Rectangular E-Reader Range Sliders */
+    input[type="range"].eink-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      background: var(--border-subtle);
+      border: 1px solid var(--border-ink);
+      border-radius: 0;
+    }
+    input[type="range"].eink-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 16px;
+      background: var(--ink-primary);
+      border: 1.5px solid var(--bg-card);
+      outline: 1px solid var(--border-ink);
+      cursor: pointer;
+    }
+    input[type="range"].eink-slider::-moz-range-thumb {
+      width: 12px;
+      height: 16px;
+      border-radius: 0;
+      background: var(--ink-primary);
+      border: 1.5px solid var(--bg-card);
+      outline: 1px solid var(--border-ink);
+      cursor: pointer;
+    }
+
+    /* Realistic Recessed E-Ink Display Surface */
+    .eink-display-well {
+      background-color: var(--well-bg);
+      background-image: radial-gradient(rgba(21, 21, 19, 0.05) 1px, transparent 0);
+      background-size: 4px 4px;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.22);
+    }
+
+    canvas.eink-pixel-canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Authentic E-Ink Waveform Flash Animation */
+    @keyframes einkRefreshPulse {
+      0% { filter: invert(0); }
+      28% { filter: invert(0.92); }
+      55% { filter: invert(0.15); }
+      100% { filter: invert(0); }
+    }
+    .eink-refreshing {
+      animation: einkRefreshPulse 0.22s steps(4);
+    }
+
+    /* Dropzone Stipple Hover */
+    .eink-dropzone {
+      border: 2px dashed var(--border-ink);
+      background-color: var(--bg-surface);
+      background-image: radial-gradient(var(--paper-grain) 1px, transparent 0);
+      background-size: 6px 6px;
+    }
+    .eink-dropzone:hover,
+    .dropzone-hover {
+      background-color: var(--ink-primary) !important;
+      color: var(--bg-card) !important;
+      border-style: solid !important;
+    }
+    .eink-dropzone:hover .eink-muted,
+    .dropzone-hover .eink-muted {
+      color: var(--bg-surface) !important;
+    }
+
+    .chapter-row-dragging {
+      opacity: 0.45;
+      border-style: dashed !important;
+    }
+
+    /* Crisp Monochrome Scrollbars */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border-subtle);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--ink-muted);
+      border: 1px solid var(--border-ink);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--ink-primary);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- TOP E-INK READER STATUS HEADER                                        -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 border-b-2 border-[var(--border-ink)] bg-[var(--bg-card)]">
+    <div class="max-w-[1760px] mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3">
+      <!-- Brand Logo & Title -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 shrink-0 rounded-md bg-[var(--ink-primary)] text-[var(--bg-card)] border-[1.5px] border-[var(--border-ink)] flex flex-col items-center justify-center font-mono font-bold text-xs leading-none" style="box-shadow: var(--shadow-ink);">
+          <span>XT</span>
+          <span class="text-[9px] opacity-80 mt-0.5">&gt;_</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight font-serif leading-none">XTEerminal</h1>
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-sm border border-[var(--border-ink)] bg-[var(--bg-surface)]">
+              E-Ink Binary Workstation
+            </span>
+          </div>
+          <p class="text-[11px] eink-muted font-mono truncate mt-0.5">
+            100% Client-Side XTC/XTCH Parser, Converter &amp; TOC/Cover/Metadata Editor
+          </p>
+        </div>
+      </div>
+
+      <!-- Upper-Right E-Paper Tone & Invert Toggle Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnWarmToggle" type="button" title="Toggle Warm Frontlight Paper Tint"
+          class="px-2.5 py-1.5 rounded-md text-xs font-mono font-semibold eink-btn flex items-center gap-1.5">
+          <span>☀ Warm</span>
+        </button>
+
+        <button id="btnThemeToggle" type="button" aria-label="Toggle Paper and Night E-Ink Mode"
+          class="px-3 py-1.5 rounded-md text-xs font-mono font-bold eink-btn flex items-center gap-1.5">
+          <span class="dark:hidden flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4"/>
+              <path stroke-linecap="square" d="M12 2v2m0 16v2m10-10h-2M4 12H2m15.36-6.36l-1.42 1.42M8.05 15.95l-1.41 1.41m12.72 0l-1.42-1.41M8.05 8.05L6.64 6.64"/>
+            </svg>
+            <span>Paper</span>
+          </span>
+          <span class="hidden dark:flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="square" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+            </svg>
+            <span>Inverted</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Non-blocking E-Ink Progress Strip -->
+    <div id="progressStrip" class="hidden border-t border-[var(--border-ink)] bg-[var(--ink-primary)] text-[var(--bg-card)] px-4 py-1.5 text-xs font-mono">
+      <div class="max-w-[1760px] mx-auto flex items-center justify-between gap-4">
+        <span id="progressText">Working...</span>
+        <div class="w-48 sm:w-64 h-2 border border-[var(--bg-card)] p-0.5">
+          <div id="progressFill" class="h-full bg-[var(--bg-card)] transition-all duration-100" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN 3-COLUMN RESPONSIVE WORKSPACE                                    -->
+  <!-- ===================================================================== -->
+  <main id="mainWorkspaceGrid" class="flex-1 max-w-[1760px] w-full mx-auto px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- =================================================================== -->
+    <!-- LEFT COLUMN: TARGET DEVICE + 4 SOURCE & TOOL TABS                   -->
+    <!-- =================================================================== -->
+    <section id="leftSourceColumn" class="lg:col-span-6 flex flex-col gap-3.5">
+
+      <!-- Shared Target Device Selector -->
+      <div class="eink-card rounded-lg p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
+          <span class="text-[11px] font-mono font-bold uppercase tracking-wider eink-secondary">
+            Target E-Ink Display
+          </span>
+          <span id="activeResReadout" class="px-2 py-0.5 rounded-sm text-xs font-mono font-bold bg-[var(--ink-primary)] text-[var(--bg-card)]">
+            528 × 792
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <button type="button" data-preset="x4" data-w="480" data-h="800"
+            class="device-btn py-1.5 px-2 rounded-md text-xs font-mono border text-center">
+            <div class="font-bold">X4 / Pro</div>
+            <div class="text-[10px] opacity-80">480×800</div>
+          </button>
+          <button type="button" data-preset="x3" data-w="528" data-h="792"
+            class="device-btn py-1.5 px-2 rounded-md text-xs font-mono border text-center">
+            <div class="font-bold">X3</div>
+            <div class="text-[10px] opacity-80">528×792</div>
+          </button>
+          <button type="button" data-preset="sticky" data-w="480" data-h="800"
+            class="device-btn py-1.5 px-2 rounded-md text-xs font-mono border text-center">
+            <div class="font-bold">Sticky</div>
+            <div class="text-[10px] opacity-80">480×800</div>
+          </button>
+          <button type="button" data-preset="custom"
+            class="device-btn py-1.5 px-2 rounded-md text-xs font-mono border text-center">
+            <div class="font-bold">Custom</div>
+            <div class="text-[10px] opacity-80">W × H</div>
+          </button>
+        </div>
+
+        <div id="customResBox" class="hidden items-center gap-2 pt-1">
+          <input id="inputCustomW" type="number" min="64" max="3000" value="528"
+            class="w-full px-2.5 py-1.5 rounded-md text-xs font-mono eink-input" placeholder="Width" />
+          <span class="font-mono text-xs font-bold">×</span>
+          <input id="inputCustomH" type="number" min="64" max="3000" value="792"
+            class="w-full px-2.5 py-1.5 rounded-md text-xs font-mono eink-input" placeholder="Height" />
+          <button id="btnSetCustomRes" type="button"
+            class="px-3 py-1.5 rounded-md text-xs font-mono font-bold eink-btn-ink">
+            Apply
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Tool Tabs Navigation -->
+      <div class="eink-card rounded-lg p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1">
+        <button type="button" data-tooltab="manga" class="tool-tab-btn py-2 px-2 rounded-md text-xs font-mono font-bold">
+          Manga / CBZ
+        </button>
+        <button type="button" data-tooltab="docs" class="tool-tab-btn py-2 px-2 rounded-md text-xs font-mono font-bold">
+          PDF / EPUB
+        </button>
+        <button type="button" data-tooltab="mergesplit" class="tool-tab-btn py-2 px-2 rounded-md text-xs font-mono font-bold">
+          Merge / Split
+        </button>
+        <button type="button" data-tooltab="inspect" class="tool-tab-btn py-2 px-2 rounded-md text-xs font-mono font-bold">
+          Inspect XTC
+        </button>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: MANGA / COMICS CONVERTER                                   -->
+      <!-- ================================================================= -->
+      <div id="tab-manga" class="tool-tab-panel eink-card rounded-lg p-4 space-y-3.5">
+        <div class="border-b border-[var(--border-subtle)] pb-2">
+          <h2 class="text-base font-bold font-serif">Manga / Comics Converter</h2>
+          <p class="text-xs eink-muted mt-0.5">Convert CBZ/ZIP archives or image batches with spread splitting and e-ink dithering.</p>
+        </div>
+
+        <!-- Dropzone -->
+        <div id="dropzoneManga" class="eink-dropzone rounded-md p-5 text-center cursor-pointer transition-colors">
+          <input id="inputMangaFiles" type="file" multiple accept=".cbz,.zip,.xtc,.xtch,.bin,image/*" class="hidden" />
+          <p class="text-xs font-mono font-bold uppercase tracking-wide">[ Drop .CBZ, .ZIP, or Image Files Here ]</p>
+          <p class="text-[11px] eink-muted mt-1 font-mono">
+            Natural sorting · Dropping .XTC/.XTCH opens binary inspector
+          </p>
+          <p id="mangaFilesStatus" class="mt-2 text-xs font-mono font-bold underline hidden"></p>
+        </div>
+
+        <!-- Basic Settings -->
+        <div class="space-y-2.5">
+          <div class="p-3 rounded-md eink-sub space-y-2">
+            <div class="text-[11px] font-mono font-bold uppercase tracking-wider eink-secondary">Orientation &amp; Bit Depth</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-mopt="orientation" data-mval="portrait" class="mopt-btn py-1.5 rounded-md text-xs font-mono font-bold border">Portrait</button>
+              <button type="button" data-mopt="orientation" data-mval="landscape" class="mopt-btn py-1.5 rounded-md text-xs font-mono font-bold border">Landscape</button>
+            </div>
+            <div class="space-y-1.5 pt-1 text-xs">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="chkFlipClockwise" type="checkbox" checked class="accent-[var(--ink-primary)] w-3.5 h-3.5" />
+                <span>Flip landscape clockwise</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="chkKeepCoverPortrait" type="checkbox" checked class="accent-[var(--ink-primary)] w-3.5 h-3.5" />
+                <span>Keep cover portrait</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="chkMangaTwoBit" type="checkbox" class="accent-[var(--ink-primary)] w-3.5 h-3.5" />
+                <span>2-bit grayscale (XTCH 4-level)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Page Split -->
+          <div class="p-3 rounded-md eink-sub space-y-2">
+            <div class="text-[11px] font-mono font-bold uppercase tracking-wider eink-secondary">Spread Split</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button type="button" data-mopt="pageSplit" data-mval="none" class="mopt-btn py-1.5 px-1 rounded-md text-[11px] font-mono font-bold border">No split</button>
+              <button type="button" data-mopt="pageSplit" data-mval="half" class="mopt-btn py-1.5 px-1 rounded-md text-[11px] font-mono font-bold border">Split half</button>
+              <button type="button" data-mopt="pageSplit" data-mval="thirds" class="mopt-btn py-1.5 px-1 rounded-md text-[11px] font-mono font-bold border">Thirds</button>
+            </div>
+            <label class="flex items-center gap-2 pt-1 text-xs cursor-pointer">
+              <input id="chkSplitRtl" type="checkbox" checked class="accent-[var(--ink-primary)] w-3.5 h-3.5" />
+              <span>Split wide pages (right to left)</span>
+            </label>
+          </div>
+
+          <!-- Page Overview & Dithering -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="p-3 rounded-md eink-sub space-y-1.5">
+              <div class="text-[11px] font-mono font-bold uppercase tracking-wider eink-secondary">Page Overview</div>
+              <div class="grid grid-cols-3 gap-1">
+                <button type="button" data-mopt="pageOverview" data-mval="none" class="mopt-btn py-1 rounded-md text-[11px] font-mono font-bold border">None</button>
+                <button type="button" data-mopt="pageOverview" data-mval="portrait" class="mopt-btn py-1 rounded-md text-[11px] font-mono font-bold border">Port.</button>
+                <button type="button" data-mopt="pageOverview" data-mval="landscape" class="mopt-btn py-1 rounded-md text-[11px] font-mono font-bold border">Land.</button>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-md eink-sub space-y-1.5">
+              <label for="selMangaDither" class="block text-[11px] font-mono font-bold uppercase tracking-wider eink-secondary">Dither Matrix</label>
+              <select id="selMangaDither" class="w-full px-2 py-1.5 rounded-md text-xs font-mono eink-input">
+                <option value="floyd-steinberg" selected>Floyd-Steinberg</option>
+                <option value="atkinson">Atkinson</option>
+                <option value="sierra-lite">Sierra Lite</option>
+                <option value="ordered">Ordered (Bayer 4×4)</option>
+                <option value="none">None (Threshold)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Collapsible Advanced Settings -->
+          <details class="p-3 rounded-md eink-sub">
+            <summary class="cursor-pointer text-xs font-mono font-bold uppercase tracking-wider eink-secondary select-none">
+              + Tone Curve, Gamma &amp; Margin Trim
+            </summary>
+            <div class="mt-3 pt-2.5 border-t border-[var(--border-subtle)] space-y-2.5 text-xs">
+              <div>
+                <div class="flex justify-between font-mono text-[11px]"><span>Contrast</span><span id="lblContrast" class="font-bold">12</span></div>
+                <input id="rngContrast" type="range" min="-100" max="100" value="12" class="w-full eink-slider mt-1" />
+              </div>
+              <div>
+                <div class="flex justify-between font-mono text-[11px]"><span>Brightness</span><span id="lblBrightness" class="font-bold">0</span></div>
+                <input id="rngBrightness" type="range" min="-100" max="100" value="0" class="w-full eink-slider mt-1" />
+              </div>
+              <div>
+                <div class="flex justify-between font-mono text-[11px]"><span>Gamma</span><span id="lblGamma" class="font-bold">1.00</span></div>
+                <input id="rngGamma" type="range" min="0.4" max="2.5" step="0.05" value="1.0" class="w-full eink-slider mt-1" />
+              </div>
+              <div>
+                <div class="flex justify-between font-mono text-[11px]"><span>1-Bit Threshold</span><span id="lblThreshold" class="font-bold">128</span></div>
+                <input id="rngThreshold" type="range" min="0" max="255" value="128" class="w-full eink-slider mt-1" />
+              </div>
+              <div class="flex flex-wrap items-center gap-4 pt-1">
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                  <input id="chkAutoTrim" type="checkbox" class="accent-[var(--ink-primary)] w-3.5 h-3.5" />
+                  <span>Auto-Trim White Margins</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                  <input id="chkInvertColors" type="checkbox" class="accent-[var(--ink-primary)] w-3.5 h-3.5" />
+                  <span>Invert Ink</span>
+                </label>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <button id="btnConvertManga" type="button"
+          class="w-full py-2.5 px-4 rounded-md text-xs font-mono font-bold uppercase tracking-wider eink-btn-ink">
+          Convert &amp; Load into Workspace
+        </button>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- TAB 2: PDF / EPUB / TXT CONVERTER                                 -->
+      <!-- ================================================================= -->
+      <div id="tab-docs" class="tool-tab-panel hidden eink-card rounded-lg p-4 space-y-3.5">
+        <div class="border-b border-[var(--border-subtle)] pb-2">
+          <h2 class="text-base font-bold font-serif">PDF / EPUB / TXT Typesetter</h2>
+          <p class="text-xs eink-muted mt-0.5">Rasterizes PDFs or typesets EPUB/TXT chapters and auto-populates the Chapter Manager.</p>
+        </div>
+
+        <div id="dropzoneDocs" class="eink-dropzone rounded-md p-5 text-center cursor-pointer transition-colors">
+          <input id="inputDocFile" type="file" accept=".pdf,.epub,.txt,.xtc,.xtch" class="hidden" />
+          <p class="text-xs font-mono font-bold uppercase tracking-wide">[ Drop .PDF, .EPUB, or .TXT File Here ]</p>
+          <p class="text-[11px] eink-muted mt-1 font-mono">Extracts PDF outlines, EPUB spine TOC, or TXT headings automatically</p>
+          <p id="docFileStatus" class="mt-2 text-xs font-mono font-bold underline hidden"></p>
+        </div>
+
+        <div class="p-3 rounded-md eink-sub space-y-2.5">
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-mono font-bold uppercase eink-secondary mb-1">Font (px)</label>
+              <input id="inpDocFontSize" type="number" min="12" max="44" value="20"
+                class="w-full px-2 py-1.5 rounded-md text-xs font-mono eink-input" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-mono font-bold uppercase eink-secondary mb-1">Margin (px)</label>
+              <input id="inpDocMargin" type="number" min="8" max="80" value="26"
+                class="w-full px-2 py-1.5 rounded-md text-xs font-mono eink-input" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-mono font-bold uppercase eink-secondary mb-1">Dither</label>
+              <select id="selDocDither" class="w-full px-2 py-1.5 rounded-md text-xs font-mono eink-input">
+                <option value="atkinson" selected>Atkinson</option>
+                <option value="floyd-steinberg">Floyd</option>
+                <option value="none">None</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 text-xs cursor-pointer">
+            <input id="chkDocExtractPdfOutline" type="checkbox" checked class="accent-[var(--ink-primary)] w-3.5 h-3.5" />
+            <span>Extract PDF outline / bookmarks into Chapter Manager</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs cursor-pointer">
+            <input id="chkDocTwoBit" type="checkbox" class="accent-[var(--ink-primary)] w-3.5 h-3.5" />
+            <span>Output 2-bit grayscale (XTCH 4-level)</span>
+          </label>
+        </div>
+
+        <button id="btnConvertDoc" type="button"
+          class="w-full py-2.5 px-4 rounded-md text-xs font-mono font-bold uppercase tracking-wider eink-btn-ink">
+          Render Document &amp; Load
+        </button>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- TAB 3: MERGE / SPLIT                                              -->
+      <!-- ================================================================= -->
+      <div id="tab-mergesplit" class="tool-tab-panel hidden eink-card rounded-lg p-4 space-y-4">
+        <!-- Merge XTCs -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
+            <h2 class="text-base font-bold font-serif">Merge XTC Volumes</h2>
+            <label for="inputMergeFiles"
+              class="cursor-pointer px-2.5 py-1 rounded-md text-xs font-mono font-bold eink-btn-ink">
+              + Queue .XTC
+              <input id="inputMergeFiles" type="file" multiple accept=".xtc,.xtch,.bin" class="hidden" />
+            </label>
+          </div>
+          <div id="mergeListContainer" class="p-2.5 rounded-md eink-sub min-h-[70px] space-y-1.5">
+            <p class="text-xs eink-muted font-mono text-center py-3">Queue 2 or more .xtc / .xtch files to combine pages &amp; offset-adjust chapters.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <button id="btnMergeFiles" type="button"
+              class="w-full py-2 px-3 rounded-md text-xs font-mono font-bold eink-btn">
+              Merge into Workspace
+            </button>
+            <button id="btnMergeAndExport" type="button"
+              class="w-full py-2 px-3 rounded-md text-xs font-mono font-bold eink-btn-ink flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="square" d="M4 16v2h16v-2M12 4v11m0 0l-4-4m4 4l4-4"/>
+              </svg>
+              <span>Merge &amp; Export</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="eink-dither-bar"></div>
+
+        <!-- Split Open XTC -->
+        <div class="space-y-2.5">
+          <h2 class="text-base font-bold font-serif">Split Active XTC</h2>
+          <div class="p-3 rounded-md eink-sub space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-mono font-bold uppercase eink-secondary mb-1">Start Page</label>
+                <input id="inpSplitStart" type="number" min="1" value="1" class="w-full px-2.5 py-1.5 rounded-md text-xs font-mono eink-input" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-mono font-bold uppercase eink-secondary mb-1">End Page</label>
+                <input id="inpSplitEnd" type="number" min="1" value="1" class="w-full px-2.5 py-1.5 rounded-md text-xs font-mono eink-input" />
+              </div>
+            </div>
+            <button id="btnSplitRange" type="button"
+              class="w-full py-2 px-3 rounded-md text-xs font-mono font-bold eink-btn-ink">
+              Download Page Range (.XTC)
+            </button>
+          </div>
+
+          <button id="btnSplitChaptersZip" type="button"
+            class="w-full py-2 px-3 rounded-md text-xs font-mono font-bold eink-btn">
+            Split by Chapters (ZIP Archive)
+          </button>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- TAB 4: OPEN / INSPECT XTC (DIAGNOSTICS + LAZY PAGE GRID)          -->
+      <!-- ================================================================= -->
+      <div id="tab-inspect" class="tool-tab-panel hidden eink-card rounded-lg p-4 space-y-3.5">
+        <div id="dropzoneInspectXtc" class="eink-dropzone rounded-md p-4 text-center cursor-pointer transition-colors">
+          <input id="inputInspectXtc" type="file" accept=".xtc,.xtch,.bin" class="hidden" />
+          <p class="text-xs font-mono font-bold uppercase tracking-wide">[ Drop .XTC / .XTCH / .BIN File to Inspect ]</p>
+          <p class="text-[11px] eink-muted mt-0.5 font-mono">Instant lazy decoding for 1,000+ page volumes</p>
+        </div>
+
+        <!-- Binary Header & Offset Diagnostics Spec Sheet -->
+        <div class="rounded-md border-[1.5px] border-[var(--border-ink)] overflow-hidden font-mono text-[11px]">
+          <div class="flex items-center justify-between px-3 py-1.5 bg-[var(--ink-primary)] text-[var(--bg-card)]">
+            <span class="font-bold tracking-wider">BINARY HEADER &amp; OFFSETS</span>
+            <span id="diagMagicBadge" class="px-1.5 py-0.5 rounded-sm bg-[var(--bg-card)] text-[var(--ink-primary)] font-bold">NONE</span>
+          </div>
+          <div id="diagGrid" class="p-3 bg-[var(--bg-surface)] grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]">
+            <div>Version: <span id="diagVersion" class="font-bold">—</span></div>
+            <div>Resolution: <span id="diagRes" class="font-bold">—</span></div>
+            <div>Page Count: <span id="diagPages" class="font-bold underline">0</span></div>
+            <div>Read Dir: <span id="diagReadDir" class="font-bold">0</span></div>
+            <div>metaOffset: <span id="diagMetaOff" class="font-bold">0x0</span></div>
+            <div>indexOffset: <span id="diagIdxOff" class="font-bold">0x0</span></div>
+            <div>dataOffset: <span id="diagDataOff" class="font-bold">0x0</span></div>
+            <div>chapOffset: <span id="diagChapOff" class="font-bold">0x0</span></div>
+            <div>chapCount: <span id="diagChapCnt" class="font-bold">0</span></div>
+            <div>1st Page Hdr: <span id="diagFirstPageHdr" class="font-bold">—</span></div>
+          </div>
+          <div id="diagWarnings" class="hidden px-3 py-2 border-t border-[var(--border-ink)] bg-[var(--bg-card)] font-bold text-[10px] space-y-0.5"></div>
+        </div>
+
+        <!-- Lazy Page Manager Grid -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] font-mono">
+            <span class="font-bold uppercase tracking-wider eink-secondary">Page Contact Sheet (Lazy)</span>
+            <span id="lblGridPageCount" class="font-bold">0 pages</span>
+          </div>
+          <div id="lazyPageGrid"
+            class="grid grid-cols-3 gap-2 max-h-[340px] overflow-y-auto p-2 rounded-md eink-sub">
+            <p class="col-span-full text-xs eink-muted font-mono text-center py-6">No pages loaded.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- CENTER COLUMN: LIVE E-INK DEVICE SIMULATOR                          -->
+    <!-- =================================================================== -->
+    <section id="centerSimulatorColumn" class="lg:col-span-6 lg:sticky lg:top-[76px] flex flex-col gap-3">
+      <div class="eink-card rounded-lg p-4 flex flex-col items-center">
+
+        <!-- Bezel Top Bar -->
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--border-subtle)]">
+          <span id="simDeviceBadge" class="px-2.5 py-1 rounded-sm text-[11px] font-mono font-bold bg-[var(--ink-primary)] text-[var(--bg-card)]">
+            X3 528×792
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button id="btnFullRefresh" type="button" title="Trigger Full E-Ink Waveform Ghost-Clear Flash"
+              class="px-2 py-1 rounded-md text-[11px] font-mono font-bold eink-btn">
+              ⟳ Refresh
+            </button>
+            <button id="btnZoomToggle" type="button"
+              class="px-2 py-1 rounded-md text-[11px] font-mono font-semibold eink-btn">
+              Zoom: Fit
+            </button>
+            <button id="btnXthSwapHelper" type="button" title="Toggle Invert / Swap XTH 2-bit Bit-Order Preview Helper"
+              class="px-2 py-1 rounded-md text-[11px] font-mono font-semibold eink-btn">
+              XTH: Std
+            </button>
+          </div>
+        </div>
+
+        <!-- Xteink Matte Hardware Reader Chassis -->
+        <div class="rounded-[18px] p-3.5 sm:p-4 bg-[#242320] text-[#E6E2D8] border-2 border-[var(--border-ink)] flex flex-col items-center max-w-full" style="box-shadow: var(--shadow-ink-lg);">
+          <!-- Top Speaker / Sensor Slot -->
+          <div class="flex items-center gap-2 mb-2.5">
+            <div class="w-1.5 h-1.5 rounded-full bg-[#4A4842]"></div>
+            <div class="w-12 h-1 rounded-full bg-[#3D3B36] border border-[#141413]"></div>
+          </div>
+
+          <!-- Recessed E-Paper Display Well -->
+          <div id="simViewport"
+            class="eink-display-well rounded-sm overflow-auto flex items-center justify-center border-2 border-[#141413] max-w-full"
+            style="max-height: 500px;">
+            <canvas id="simCanvas" class="eink-pixel-canvas block"></canvas>
+          </div>
+
+          <!-- Bottom Hardware Bezel Label -->
+          <div class="w-full flex items-center justify-between px-1 pt-2.5 text-[10px] font-mono tracking-wider text-[#B5B0A4]">
+            <span id="simFormatTag" class="font-bold">XTG 1-BIT</span>
+            <span class="uppercase tracking-[0.2em] text-[9px] text-[#8A857A]">XTEINK</span>
+            <span id="simDimTag">528×792 PX</span>
+          </div>
+        </div>
+
+        <!-- Tactile Page-Turn Navigation Controls -->
+        <div class="w-full mt-3.5 space-y-2.5">
+          <div class="grid grid-cols-5 gap-1.5 items-center">
+            <button id="btnNavFirst" type="button" class="py-1.5 rounded-md text-xs font-mono font-bold eink-btn">|&lt;</button>
+            <button id="btnNavPrev" type="button" class="py-1.5 rounded-md text-xs font-mono font-bold eink-btn">&lt; Prev</button>
+            <div class="flex items-center justify-center gap-1 text-xs font-mono">
+              <input id="inpNavPage" type="number" min="1" value="1"
+                class="w-12 py-1 px-1 rounded-md text-center eink-input font-bold" />
+              <span class="font-bold">/</span>
+              <span id="lblNavTotal" class="font-bold">0</span>
+            </div>
+            <button id="btnNavNext" type="button" class="py-1.5 rounded-md text-xs font-mono font-bold eink-btn">Next &gt;</button>
+            <button id="btnNavLast" type="button" class="py-1.5 rounded-md text-xs font-mono font-bold eink-btn">&gt;|</button>
+          </div>
+
+          <!-- E-Reader Footer Status Bar -->
+          <div class="p-2.5 rounded-md eink-sub flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="min-w-0 flex-1">
+              <div class="text-[10px] font-mono font-bold uppercase tracking-wider eink-muted">Current Section</div>
+              <div id="simActiveChapter" class="font-serif font-bold text-sm truncate">No chapter at current page</div>
+            </div>
+            <button id="btnUseCurrentAsCover" type="button"
+              class="px-2.5 py-1.5 rounded-md text-[11px] font-mono font-bold eink-btn shrink-0">
+              Set Page as Cover
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- RIGHT COLUMN: OPENED FILE INSPECTOR (COVER, TOC, META)              -->
+    <!-- =================================================================== -->
+    <section id="rightInspectorColumn" class="hidden lg:col-span-4 flex-col gap-3.5">
+
+      <!-- ================================================================= -->
+      <!-- 1. COVER MANAGER                                                  -->
+      <!-- ================================================================= -->
+      <div class="eink-card rounded-lg p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
+          <h2 class="text-base font-bold font-serif">1. Cover Manager</h2>
+          <span id="coverBadgeStatus" class="px-2 py-0.5 rounded-sm text-[10px] font-mono font-bold border border-[var(--border-ink)] bg-[var(--bg-surface)]">
+            Page 1
+          </span>
+        </div>
+
+        <div class="flex gap-3 items-center">
+          <div class="w-20 h-28 rounded-sm eink-display-well border-[1.5px] border-[var(--border-ink)] flex items-center justify-center overflow-hidden shrink-0">
+            <canvas id="coverThumbCanvas" class="eink-pixel-canvas max-w-full max-h-full"></canvas>
+          </div>
+
+          <div class="flex-1 space-y-2 min-w-0">
+            <div class="flex flex-wrap gap-1.5">
+              <label for="inputCoverUpload"
+                class="cursor-pointer px-2.5 py-1.5 rounded-md text-xs font-mono font-bold eink-btn-ink">
+                Upload Image
+                <input id="inputCoverUpload" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp" class="hidden" />
+              </label>
+              <button id="btnStageCurrentForCover" type="button"
+                class="px-2.5 py-1.5 rounded-md text-xs font-mono font-semibold eink-btn">
+                Use Preview
+              </button>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-mono font-bold uppercase tracking-wider eink-secondary mb-1">Fit Mode</label>
+              <select id="selCoverFitMode" class="w-full px-2 py-1 rounded-md text-xs font-mono eink-input">
+                <option value="fill" selected>Fill (Crop)</option>
+                <option value="fit">Fit (Letterbox)</option>
+                <option value="stretch">Stretch</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <p id="coverStagingNote" class="hidden text-[11px] font-mono font-bold underline">
+          New cover staged — choose Prepend or Replace:
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          <button id="btnCoverPrepend" type="button" disabled
+            class="py-1.5 px-2.5 rounded-md text-[11px] font-mono font-bold eink-btn-ink disabled:opacity-35">
+            Prepend as Page 1
+          </button>
+          <button id="btnCoverReplace" type="button" disabled
+            class="py-1.5 px-2.5 rounded-md text-[11px] font-mono font-bold eink-btn disabled:opacity-35">
+            Replace Page 1
+          </button>
+        </div>
+
+        <button id="btnCoverRemove" type="button"
+          class="w-full py-1.5 px-2.5 rounded-md text-[11px] font-mono font-bold eink-btn-danger">
+          Remove Cover (Delete Page 1)
+        </button>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- 2. CHAPTER MANAGER (ADD, REMOVE, EDIT & ARRANGE)                  -->
+      <!-- ================================================================= -->
+      <div class="eink-card rounded-lg p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
+          <h2 class="text-base font-bold font-serif">2. Chapter Manager</h2>
+          <span id="chapterCountBadge" class="px-2 py-0.5 rounded-sm text-[10px] font-mono font-bold border border-[var(--border-ink)] bg-[var(--bg-surface)]">
+            0 entries
+          </span>
+        </div>
+
+        <!-- Chapter Action Toolbar -->
+        <div class="flex flex-wrap gap-1.5">
+          <button id="btnChapAddCurrent" type="button"
+            class="px-2.5 py-1 rounded-md text-[11px] font-mono font-bold eink-btn-ink">
+            + At Current Page
+          </button>
+          <button id="btnChapAddCustom" type="button"
+            class="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold eink-btn">
+            + Custom Chapter
+          </button>
+          <button id="btnChapSort" type="button"
+            class="px-2 py-1 rounded-md text-[11px] font-mono eink-btn">
+            Sort
+          </button>
+          <button id="btnChapAutoEnd" type="button"
+            class="px-2 py-1 rounded-md text-[11px] font-mono eink-btn">
+            Auto-End
+          </button>
+          <button id="btnChapClearAll" type="button"
+            class="px-2 py-1 rounded-md text-[11px] font-mono font-bold eink-btn-danger">
+            Clear All
+          </button>
+        </div>
+
+        <!-- Inline Confirm Strip for Clear All -->
+        <div id="chapClearConfirm" class="hidden p-2 rounded-md border-[1.5px] border-[var(--border-ink)] bg-[var(--bg-surface)] flex items-center justify-between text-xs font-mono">
+          <span class="font-bold">Clear all chapters?</span>
+          <div class="flex gap-1.5">
+            <button id="btnChapClearYes" type="button" class="px-2.5 py-0.5 rounded-sm eink-btn-ink font-bold">Yes</button>
+            <button id="btnChapClearNo" type="button" class="px-2.5 py-0.5 rounded-sm eink-btn">No</button>
+          </div>
+        </div>
+
+        <!-- Draggable Interactive Chapter List -->
+        <div id="chapterEditorList" class="space-y-1.5 max-h-[320px] overflow-y-auto pr-0.5">
+          <p class="text-xs eink-muted font-mono text-center py-5">No chapters yet. Click "+ At Current Page" above.</p>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- 3. METADATA EDITOR                                                -->
+      <!-- ================================================================= -->
+      <div class="eink-card rounded-lg p-4 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
+          <h2 class="text-base font-bold font-serif">3. Metadata Editor</h2>
+          <span class="text-[10px] font-mono font-bold eink-muted">256B UTF-8</span>
+        </div>
+
+        <!-- Title -->
+        <div>
+          <div class="flex justify-between text-[11px] font-mono mb-0.5">
+            <label for="inpMetaTitle" class="font-bold">Title</label>
+            <span id="cntMetaTitle" class="eink-muted">0 / 127 B</span>
+          </div>
+          <input id="inpMetaTitle" type="text" class="w-full px-2.5 py-1.5 rounded-md text-xs font-serif font-medium eink-input" />
+        </div>
+
+        <!-- Author & Publisher -->
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[11px] font-mono mb-0.5">
+              <label for="inpMetaAuthor" class="font-bold">Author</label>
+              <span id="cntMetaAuthor" class="eink-muted">0/63</span>
+            </div>
+            <input id="inpMetaAuthor" type="text" class="w-full px-2.5 py-1.5 rounded-md text-xs eink-input" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] font-mono mb-0.5">
+              <label for="inpMetaPublisher" class="font-bold">Publisher</label>
+              <span id="cntMetaPublisher" class="eink-muted">0/31</span>
+            </div>
+            <input id="inpMetaPublisher" type="text" class="w-full px-2.5 py-1.5 rounded-md text-xs eink-input" />
+          </div>
+        </div>
+
+        <!-- Language & Reading Direction -->
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[11px] font-mono mb-0.5">
+              <label for="inpMetaLang" class="font-bold">Language</label>
+              <span id="cntMetaLang" class="eink-muted">0/15</span>
+            </div>
+            <input id="inpMetaLang" type="text" placeholder="en, zh, ja" class="w-full px-2.5 py-1.5 rounded-md text-xs font-mono eink-input" />
+          </div>
+          <div>
+            <label for="selMetaDir" class="block text-[11px] font-mono font-bold mb-0.5">Reading Dir</label>
+            <select id="selMetaDir" class="w-full px-2 py-1.5 rounded-md text-xs font-mono eink-input">
+              <option value="0">0 - Left to Right</option>
+              <option value="1">1 - Right to Left</option>
+              <option value="2">2 - Vertical</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Cover Page Index & Created Timestamp -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+          <div class="sm:col-span-4">
+            <label for="inpMetaCoverIdx" class="block text-[11px] font-mono font-bold mb-0.5">Cover (0=None)</label>
+            <input id="inpMetaCoverIdx" type="number" min="0" value="1" class="w-full px-2.5 py-1.5 rounded-md text-xs font-mono eink-input" />
+          </div>
+          <div class="sm:col-span-8">
+            <label for="inpMetaCreated" class="block text-[11px] font-mono font-bold mb-0.5">Created Timestamp</label>
+            <div class="flex gap-1">
+              <input id="inpMetaCreated" type="datetime-local" class="flex-1 min-w-0 px-2 py-1.5 rounded-md text-[11px] font-mono eink-input" />
+              <button id="btnMetaNow" type="button" class="px-2.5 py-1.5 rounded-md text-xs font-mono font-bold eink-btn-ink">
+                Now
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="eink-dither-bar my-2"></div>
+
+        <!-- Export .XTC / .XTCH Primary CTA -->
+        <div>
+          <button id="btnExportPrimary" type="button"
+            class="w-full py-2.5 px-4 rounded-md text-xs font-mono font-bold uppercase tracking-wider eink-btn-ink flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="square" d="M4 16v2h16v-2M12 4v11m0 0l-4-4m4 4l4-4"/>
+            </svg>
+            <span id="btnExportLabel">Export .XTC (0p)</span>
+          </button>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT ENGINE: RESILIENT BINARY CODEC, LAZY DECODER & UI          -->
+  <!-- ===================================================================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+
+      // ---------------------------------------------------------------------
+      // 1. APPLICATION STATE
+      // ---------------------------------------------------------------------
+      const state = {
+        activeToolTab: 'manga',
+        presetKey: 'x3',
+        targetW: 528,
+        targetH: 792,
+        zoom100: false,
+        xthSwapBitOrder: false,
+
+        mangaOpts: {
+          orientation: 'portrait',
+          flipClockwise: true,
+          keepCoverPortrait: true,
+          twoBitXtch: false,
+          pageSplit: 'none',
+          splitRtl: true,
+          pageOverview: 'none',
+          dithering: 'floyd-steinberg',
+          contrast: 12,
+          brightness: 0,
+          gamma: 1.0,
+          threshold: 128,
+          autoTrim: false,
+          invertColors: false
+        },
+
+        stagedMangaFiles: [],
+        stagedDocFile: null,
+        mergeQueue: [],
+        stagedCoverRawCanvas: null,
+
+        project: {
+          fileName: 'untitled.xtc',
+          isXTCH: false,
+          version: 0x0100,
+          width: 528,
+          height: 792,
+          readDirection: 0,
+          currentPage: 1,
+          metadata: {
+            title: 'Untitled XTC Book',
+            author: '',
+            publisher: 'XTEerminal',
+            language: 'en',
+            createTime: Math.floor(Date.now() / 1000),
+            coverPage: 1
+          },
+          chapters: [],
+          pages: [],
+          diagnostics: null
+        }
+      };
+
+      // ---------------------------------------------------------------------
+      // 2. SAFE BINARY & UTF-8 HELPERS
+      // ---------------------------------------------------------------------
+      const textEncoder = new TextEncoder();
+      const textDecoder = new TextDecoder('utf-8');
+
+      function uid(prefix = 'id') {
+        return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
+      }
+
+      function readUint64LE(view, offset) {
+        if (offset + 8 > view.byteLength) return 0;
+        const lo = view.getUint32(offset, true);
+        const hi = view.getUint32(offset + 4, true);
+        return hi * 4294967296 + lo;
+      }
+
+      function writeUint64LE(view, offset, value) {
+        const val = Math.max(0, Math.floor(Number(value) || 0));
+        const lo = val >>> 0;
+        const hi = Math.floor(val / 4294967296) >>> 0;
+        view.setUint32(offset, lo, true);
+        view.setUint32(offset + 4, hi, true);
+      }
+
+      function utf8Len(str) {
+        return textEncoder.encode(str || '').length;
+      }
+
+      function writeFixedUtf8(bytes, offset, maxBytes, str) {
+        const encoded = textEncoder.encode(str || '');
+        const len = Math.min(encoded.length, maxBytes - 1);
+        bytes.fill(0, offset, offset + maxBytes);
+        bytes.set(encoded.subarray(0, len), offset);
+      }
+
+      function readFixedUtf8(bytes, offset, maxBytes) {
+        if (offset < 0 || offset >= bytes.length) return '';
+        const endLimit = Math.min(bytes.length, offset + maxBytes);
+        let end = offset;
+        while (end < endLimit && bytes[end] !== 0) end++;
+        return textDecoder.decode(bytes.subarray(offset, end)).trim();
+      }
+
+      function toHex(n) {
+        return '0x' + (n >>> 0).toString(16).toUpperCase();
+      }
+
+      function formatSize(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function naturalSort(a, b) {
+        return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+      }
+
+      function showToast(msg, kind = 'info') {
+        const stack = document.getElementById('toastStack');
+        const el = document.createElement('div');
+        const prefix = {
+          info: '[INFO]',
+          success: '[OK]',
+          warn: '[WARN]',
+          error: '[ERR]'
+        }[kind] || '[INFO]';
+        const isInverted = kind === 'success' || kind === 'error';
+        el.className = `pointer-events-auto px-3.5 py-2.5 rounded-md border-[1.5px] border-[var(--border-ink)] text-xs font-mono transition-opacity ${
+          isInverted
+            ? 'bg-[var(--ink-primary)] text-[var(--bg-card)] font-bold'
+            : 'bg-[var(--bg-card)] text-[var(--ink-primary)]'
+        }`;
+        el.style.boxShadow = 'var(--shadow-ink)';
+        el.textContent = `${prefix} ${msg}`;
+        stack.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 180);
+        }, 3400);
+      }
+
+      function setProgress(show, label = '', pct = 0) {
+        const strip = document.getElementById('progressStrip');
+        if (!show) {
+          strip.classList.add('hidden');
+          return;
+        }
+        strip.classList.remove('hidden');
+        document.getElementById('progressText').textContent = label;
+        document.getElementById('progressFill').style.width = `${Math.max(2, Math.min(100, pct))}%`;
+      }
+
+      function cloneCanvas(src) {
+        const c = document.createElement('canvas');
+        c.width = src.width;
+        c.height = src.height;
+        c.getContext('2d').drawImage(src, 0, 0);
+        return c;
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      function isXtcFilename(name) {
+        return /\.(xtc|xtch|bin)$/i.test(name || '');
+      }
+
+      // ---------------------------------------------------------------------
+      // 3. EXACT & RESILIENT XTC / XTCH BINARY PARSER, LAZY DECODER & EXPORTER
+      // ---------------------------------------------------------------------
+      const XTCBinary = {
+        getPageCanvas(page, swapXthOrder = false) {
+          if (!page) return null;
+          if (page._canvas && (!page.isTwoBit || !swapXthOrder)) {
+            return page._canvas;
+          }
+          if (!page.rawBlock || page.rawBlock.length === 0) {
+            return page._canvas || null;
+          }
+
+          const raw = page.rawBlock;
+          const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+
+          const hasHeader =
+            raw.length >= 22 &&
+            raw[0] === 0x58 &&
+            raw[1] === 0x54 &&
+            (raw[2] === 0x47 || raw[2] === 0x48);
+
+          let w = page.width || 528;
+          let h = page.height || 792;
+          let isXTH = Boolean(page.isTwoBit);
+          let payloadOffset = 0;
+
+          if (hasHeader) {
+            isXTH = raw[2] === 0x48;
+            const hw = view.getUint16(0x04, true);
+            const hh = view.getUint16(0x06, true);
+            if (hw > 0 && hw <= 8192) w = hw;
+            if (hh > 0 && hh <= 8192) h = hh;
+            payloadOffset = 22;
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          const imgData = ctx.createImageData(w, h);
+          const out = imgData.data;
+
+          if (isXTH) {
+            const colStride = Math.ceil(h / 8);
+            const planeSize = colStride * w;
+            const p0Start = payloadOffset;
+            const p1Start = payloadOffset + planeSize;
+            const lut = [255, 170, 85, 0];
+
+            for (let colIdx = 0; colIdx < w; colIdx++) {
+              const x = w - 1 - colIdx;
+              const colByteBase = colIdx * colStride;
+              for (let y = 0; y < h; y++) {
+                const byteOff = colByteBase + (y >> 3);
+                const mask = 0x80 >> (y & 7);
+                const b0 = p0Start + byteOff < raw.length && (raw[p0Start + byteOff] & mask) ? 1 : 0;
+                const b1 = p1Start + byteOff < raw.length && (raw[p1Start + byteOff] & mask) ? 1 : 0;
+
+                const code = swapXthOrder ? ((b0 << 1) | b1) : ((b1 << 1) | b0);
+                const shade = lut[code];
+                const px = (y * w + x) * 4;
+                out[px] = shade;
+                out[px + 1] = shade;
+                out[px + 2] = shade;
+                out[px + 3] = 255;
+              }
+            }
+          } else {
+            const rowStride = Math.ceil(w / 8);
+            for (let y = 0; y < h; y++) {
+              const rowBase = payloadOffset + y * rowStride;
+              for (let x = 0; x < w; x++) {
+                const byteIdx = rowBase + (x >> 3);
+                const bit = byteIdx < raw.length ? (raw[byteIdx] & (0x80 >> (x & 7))) : 1;
+                const shade = bit ? 255 : 0;
+                const px = (y * w + x) * 4;
+                out[px] = shade;
+                out[px + 1] = shade;
+                out[px + 2] = shade;
+                out[px + 3] = 255;
+              }
+            }
+          }
+
+          ctx.putImageData(imgData, 0, 0);
+          if (!swapXthOrder) {
+            page._canvas = canvas;
+          }
+          return canvas;
+        },
+
+        encodeXTGBlock(canvas) {
+          const w = canvas.width;
+          const h = canvas.height;
+          const rowStride = Math.ceil(w / 8);
+          const dataSize = rowStride * h;
+          const buf = new ArrayBuffer(22 + dataSize);
+          const view = new DataView(buf);
+          const bytes = new Uint8Array(buf);
+
+          bytes[0] = 0x58; bytes[1] = 0x54; bytes[2] = 0x47; bytes[3] = 0x00;
+          view.setUint16(0x04, w, true);
+          view.setUint16(0x06, h, true);
+          view.setUint8(0x08, 0);
+          view.setUint8(0x09, 0);
+          view.setUint32(0x0A, dataSize, true);
+          writeUint64LE(view, 0x0E, 0);
+
+          const imgData = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+          let cursor = 22;
+          for (let y = 0; y < h; y++) {
+            for (let bx = 0; bx < rowStride; bx++) {
+              let byteVal = 0;
+              for (let bit = 0; bit < 8; bit++) {
+                const x = bx * 8 + bit;
+                if (x < w) {
+                  const idx = (y * w + x) * 4;
+                  if (imgData[idx] >= 128) {
+                    byteVal |= (0x80 >> bit);
+                  }
+                }
+              }
+              bytes[cursor++] = byteVal;
+            }
+          }
+          return bytes;
+        },
+
+        encodeXTHBlock(canvas) {
+          const w = canvas.width;
+          const h = canvas.height;
+          const colStride = Math.ceil(h / 8);
+          const planeSize = colStride * w;
+          const dataSize = planeSize * 2;
+          const buf = new ArrayBuffer(22 + dataSize);
+          const view = new DataView(buf);
+          const bytes = new Uint8Array(buf);
+
+          bytes[0] = 0x58; bytes[1] = 0x54; bytes[2] = 0x48; bytes[3] = 0x00;
+          view.setUint16(0x04, w, true);
+          view.setUint16(0x06, h, true);
+          view.setUint8(0x08, 0);
+          view.setUint8(0x09, 0);
+          view.setUint32(0x0A, dataSize, true);
+          writeUint64LE(view, 0x0E, 0);
+
+          const imgData = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+          const p0Start = 22;
+          const p1Start = 22 + planeSize;
+
+          for (let colIdx = 0; colIdx < w; colIdx++) {
+            const x = w - 1 - colIdx;
+            const colByteBase = colIdx * colStride;
+            for (let y = 0; y < h; y++) {
+              const lum = imgData[(y * w + x) * 4];
+              let code = 0;
+              if (lum < 43) code = 3;
+              else if (lum < 128) code = 2;
+              else if (lum < 213) code = 1;
+              else code = 0;
+
+              const b0 = code & 1;
+              const b1 = (code >> 1) & 1;
+              const byteOff = colByteBase + (y >> 3);
+              const mask = 0x80 >> (y & 7);
+
+              if (b0) bytes[p0Start + byteOff] |= mask;
+              if (b1) bytes[p1Start + byteOff] |= mask;
+            }
+          }
+          return bytes;
+        },
+
+        getPageExportBlock(page, targetIsXTCH) {
+          if (page.rawBlock && page.rawBlock.length >= 22 && Boolean(page.isTwoBit) === Boolean(targetIsXTCH)) {
+            return page.rawBlock;
+          }
+          const canvas = this.getPageCanvas(page, false);
+          return targetIsXTCH ? this.encodeXTHBlock(canvas) : this.encodeXTGBlock(canvas);
+        },
+
+        parseBinary(arrayBuffer, fileName = 'opened.xtc') {
+          const warnings = [];
+          const fileLength = arrayBuffer.byteLength;
+          if (fileLength < 56) {
+            throw new Error(`File too short (${fileLength} bytes; expected >= 56B XTC header).`);
+          }
+
+          const view = new DataView(arrayBuffer);
+          const bytes = new Uint8Array(arrayBuffer);
+
+          const isMagicXTC =
+            bytes[0] === 0x58 && bytes[1] === 0x54 && bytes[2] === 0x43 && bytes[3] === 0x00;
+          const isMagicXTCH =
+            bytes[0] === 0x58 && bytes[1] === 0x54 && bytes[2] === 0x43 && bytes[3] === 0x48;
+
+          if (!isMagicXTC && !isMagicXTCH) {
+            const hexMagic = Array.from(bytes.subarray(0, 4))
+              .map(b => b.toString(16).padStart(2, '0'))
+              .join(' ');
+            throw new Error(`Invalid file magic [${hexMagic}]. Expected 'XTC\\0' or 'XTCH'.`);
+          }
+
+          const isXTCH = isMagicXTCH;
+          const version = view.getUint16(0x04, true);
+          const pageCount = view.getUint16(0x06, true);
+          const readDirection = view.getUint8(0x08);
+          const hasMetadata = view.getUint8(0x09);
+          const hasThumbnails = view.getUint8(0x0A);
+          const hasChapters = view.getUint8(0x0B);
+          const rawCurrentPage = view.getUint32(0x0C, true);
+
+          const metadataOffset = readUint64LE(view, 0x10);
+          const indexOffset = readUint64LE(view, 0x18);
+          const dataOffset = readUint64LE(view, 0x20);
+          const thumbOffset = readUint64LE(view, 0x28);
+          const chapterOffset = readUint64LE(view, 0x30);
+
+          const metadata = {
+            title: fileName.replace(/\.(xtc|xtch|bin)$/i, ''),
+            author: '',
+            publisher: '',
+            language: 'en',
+            createTime: Math.floor(Date.now() / 1000),
+            coverPage: 1
+          };
+          let metaChapterCount = 0;
+
+          if (metadataOffset > 0 && metadataOffset + 256 <= fileLength) {
+            const parsedTitle = readFixedUtf8(bytes, metadataOffset + 0x00, 128);
+            if (parsedTitle) metadata.title = parsedTitle;
+            metadata.author = readFixedUtf8(bytes, metadataOffset + 0x80, 64);
+            metadata.publisher = readFixedUtf8(bytes, metadataOffset + 0xC0, 32);
+            metadata.language = readFixedUtf8(bytes, metadataOffset + 0xE0, 16) || 'en';
+            const ts = view.getUint32(metadataOffset + 0xF0, true);
+            if (ts > 0) metadata.createTime = ts;
+
+            const rawCov = view.getUint16(metadataOffset + 0xF4, true);
+            if (rawCov === 0xFFFF) {
+              metadata.coverPage = 0;
+            } else {
+              metadata.coverPage = Math.min(Math.max(1, pageCount), rawCov + 1);
+            }
+            metaChapterCount = view.getUint16(metadataOffset + 0xF6, true);
+          } else if (hasMetadata) {
+            warnings.push(`Metadata offset ${toHex(metadataOffset)} out of bounds; using filename.`);
+          }
+
+          const rawChapters = [];
+          if (chapterOffset > 0 && chapterOffset + 96 <= fileLength) {
+            const candidateEnds = [metadataOffset, indexOffset, dataOffset, thumbOffset, fileLength].filter(
+              off => off > chapterOffset && off <= fileLength
+            );
+            const chapterRegionEnd = candidateEnds.length > 0 ? Math.min(...candidateEnds) : fileLength;
+            const maxSlots = Math.floor((chapterRegionEnd - chapterOffset) / 96);
+
+            const targetSlots =
+              metaChapterCount > 0 && metaChapterCount <= maxSlots ? metaChapterCount : maxSlots;
+
+            if (metaChapterCount > maxSlots) {
+              warnings.push(
+                `Metadata chapterCount (${metaChapterCount}) clamped to available region (${maxSlots} slots).`
+              );
+            }
+
+            for (let i = 0; i < targetSlots; i++) {
+              const cOff = chapterOffset + i * 96;
+              const name = readFixedUtf8(bytes, cOff + 0x00, 80);
+              const sp = view.getUint16(cOff + 0x50, true);
+              const ep = view.getUint16(cOff + 0x52, true);
+
+              if (!name && sp === 0 && ep === 0) {
+                if (metaChapterCount === 0) break;
+                continue;
+              }
+              if (sp > pageCount + 1 || ep > pageCount + 1) {
+                warnings.push(`Stopped chapter scan at slot ${i} due to out-of-range page (${sp}..${ep}).`);
+                break;
+              }
+
+              rawChapters.push({
+                id: uid('ch'),
+                title: name || `Chapter ${i + 1}`,
+                rawStart: sp,
+                rawEnd: ep
+              });
+            }
+          }
+
+          const chapters = [];
+          let chapterIndexBase = version === 0x0001 ? 1 : 0;
+          if (rawChapters.length > 0) {
+            const hasZeroStart = rawChapters.some(c => c.rawStart === 0);
+            const exceedsZeroBasedMax = rawChapters.some(c => c.rawEnd >= pageCount && pageCount > 0);
+            const isOneBasedSource = !hasZeroStart && (version === 0x0001 || exceedsZeroBasedMax);
+            chapterIndexBase = isOneBasedSource ? 1 : 0;
+
+            for (const rc of rawChapters) {
+              const s1 = isOneBasedSource ? rc.rawStart : rc.rawStart + 1;
+              const e1 = isOneBasedSource ? rc.rawEnd : rc.rawEnd + 1;
+              const clampedStart = Math.max(1, Math.min(Math.max(1, pageCount), s1));
+              const clampedEnd = Math.max(clampedStart, Math.min(Math.max(1, pageCount), e1));
+              chapters.push({
+                id: rc.id,
+                title: rc.title,
+                startPage: clampedStart,
+                endPage: clampedEnd
+              });
+            }
+          }
+
+          const pages = [];
+          if (pageCount > 0) {
+            if (indexOffset <= 0 || indexOffset + pageCount * 16 > fileLength) {
+              throw new Error(
+                `Page index table at ${toHex(indexOffset)} for ${pageCount} pages exceeds file length (${fileLength}B).`
+              );
+            }
+
+            for (let i = 0; i < pageCount; i++) {
+              const iOff = indexOffset + i * 16;
+              const pOffset = readUint64LE(view, iOff + 0x00);
+              const pSize = view.getUint32(iOff + 0x08, true);
+              const pWidth = view.getUint16(iOff + 0x0C, true);
+              const pHeight = view.getUint16(iOff + 0x0E, true);
+
+              if (pOffset + pSize > fileLength) {
+                warnings.push(`Page ${i + 1} truncated at EOF (offset ${toHex(pOffset)}, size ${pSize}).`);
+                break;
+              }
+
+              const rawBlock = bytes.slice(pOffset, pOffset + pSize);
+              const blockIsTwoBit =
+                rawBlock.length >= 3 && rawBlock[0] === 0x58 && rawBlock[1] === 0x54 && rawBlock[2] === 0x48
+                  ? true
+                  : isXTCH;
+
+              pages.push({
+                id: uid('pg'),
+                width: pWidth || 528,
+                height: pHeight || 792,
+                isTwoBit: blockIsTwoBit,
+                rawBlock,
+                _canvas: null
+              });
+            }
+          }
+
+          let firstPageHdr = 'None';
+          if (pages.length > 0 && pages[0].rawBlock.length >= 4) {
+            const b = pages[0].rawBlock;
+            const tag = String.fromCharCode(b[0], b[1], b[2]);
+            firstPageHdr = `${tag}\\0 (${pages[0].width}×${pages[0].height}, ${pages[0].rawBlock.length}B)`;
+          }
+
+          const width = pages[0]?.width || 528;
+          const height = pages[0]?.height || 792;
+          const currentPage =
+            pages.length === 0 ? 1 : Math.max(1, Math.min(pages.length, rawCurrentPage + 1));
+
+          return {
+            fileName,
+            isXTCH,
+            version,
+            chapterIndexBase,
+            width,
+            height,
+            readDirection,
+            currentPage,
+            metadata,
+            chapters,
+            pages,
+            diagnostics: {
+              magic: isXTCH ? 'XTCH' : 'XTC\\0',
+              version: `0x${version.toString(16).padStart(4, '0')}`,
+              resolution: `${width} × ${height}`,
+              pageCount: pages.length,
+              readDirection,
+              hasMetadata,
+              hasThumbnails,
+              hasChapters,
+              metadataOffset,
+              indexOffset,
+              dataOffset,
+              thumbOffset,
+              chapterOffset,
+              chapterCount: chapters.length,
+              firstPageHdr,
+              warnings
+            }
+          };
+        },
+
+        serializeProject(project) {
+          const pageCount = project.pages.length;
+          if (pageCount === 0) throw new Error('Cannot export a project with 0 pages.');
+
+          const chapterCount = project.chapters.length;
+          const headerSize = 56;
+          const metadataSize = 256;
+          const chapterTableSize = chapterCount * 96;
+          const indexTableSize = pageCount * 16;
+
+          const metadataOffset = headerSize;
+          const chapterOffset = chapterCount > 0 ? metadataOffset + metadataSize : 0;
+          const indexOffset = metadataOffset + metadataSize + chapterTableSize;
+          const dataOffset = indexOffset + indexTableSize;
+
+          const blocks = project.pages.map(p => this.getPageExportBlock(p, project.isXTCH));
+          const totalDataBytes = blocks.reduce((acc, b) => acc + b.length, 0);
+          const totalFileBytes = dataOffset + totalDataBytes;
+
+          const buf = new ArrayBuffer(totalFileBytes);
+          const view = new DataView(buf);
+          const bytes = new Uint8Array(buf);
+
+          bytes[0] = 0x58; bytes[1] = 0x54; bytes[2] = 0x43;
+          bytes[3] = project.isXTCH ? 0x48 : 0x00;
+          view.setUint16(0x04, project.version || 0x0100, true);
+          view.setUint16(0x06, pageCount, true);
+          view.setUint8(0x08, project.readDirection & 0xFF);
+          view.setUint8(0x09, 1);
+          view.setUint8(0x0A, 0);
+          view.setUint8(0x0B, chapterCount > 0 ? 1 : 0);
+          const curPage0 = Math.max(0, Math.min(pageCount - 1, (project.currentPage || 1) - 1));
+          view.setUint32(0x0C, curPage0, true);
+
+          writeUint64LE(view, 0x10, metadataOffset);
+          writeUint64LE(view, 0x18, indexOffset);
+          writeUint64LE(view, 0x20, dataOffset);
+          writeUint64LE(view, 0x28, 0);
+          writeUint64LE(view, 0x30, chapterOffset);
+
+          writeFixedUtf8(bytes, metadataOffset + 0x00, 128, project.metadata.title);
+          writeFixedUtf8(bytes, metadataOffset + 0x80, 64, project.metadata.author);
+          writeFixedUtf8(bytes, metadataOffset + 0xC0, 32, project.metadata.publisher);
+          writeFixedUtf8(bytes, metadataOffset + 0xE0, 16, project.metadata.language);
+          view.setUint32(metadataOffset + 0xF0, (project.metadata.createTime >>> 0), true);
+
+          const cov1Based = Number(project.metadata.coverPage) || 0;
+          const cov0Based = cov1Based <= 0 ? 0xFFFF : Math.max(0, Math.min(pageCount - 1, cov1Based - 1));
+          view.setUint16(metadataOffset + 0xF4, cov0Based, true);
+          view.setUint16(metadataOffset + 0xF6, chapterCount, true);
+
+          for (let i = 0; i < chapterCount; i++) {
+            const ch = project.chapters[i];
+            const cOff = chapterOffset + i * 96;
+            writeFixedUtf8(bytes, cOff + 0x00, 80, ch.title);
+            const sp1 = Math.max(1, Math.min(pageCount, Number(ch.startPage) || 1));
+            const ep1 = Math.max(sp1, Math.min(pageCount, Number(ch.endPage) || sp1));
+            view.setUint16(cOff + 0x50, sp1, true);
+            view.setUint16(cOff + 0x52, ep1, true);
+          }
+
+          let cursor = dataOffset;
+          for (let i = 0; i < pageCount; i++) {
+            const p = project.pages[i];
+            const blk = blocks[i];
+            const iOff = indexOffset + i * 16;
+
+            writeUint64LE(view, iOff + 0x00, cursor);
+            view.setUint32(iOff + 0x08, blk.length, true);
+            view.setUint16(iOff + 0x0C, p.width, true);
+            view.setUint16(iOff + 0x0E, p.height, true);
+
+            bytes.set(blk, cursor);
+            cursor += blk.length;
+          }
+
+          return bytes;
+        }
+      };
+
+      // ---------------------------------------------------------------------
+      // 4. E-INK IMAGE DITHERING & SPREAD PROCESSING ENGINE
+      // ---------------------------------------------------------------------
+      const EInkEngine = {
+        autoTrim(srcCanvas) {
+          const w = srcCanvas.width;
+          const h = srcCanvas.height;
+          const data = srcCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+          let top = h, bottom = 0, left = w, right = 0, found = false;
+
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const i = (y * w + x) * 4;
+              const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+              if (data[i + 3] > 20 && lum < 242) {
+                if (y < top) top = y;
+                if (y > bottom) bottom = y;
+                if (x < left) left = x;
+                if (x > right) right = x;
+                found = true;
+              }
+            }
+          }
+          if (!found || right <= left || bottom <= top) return srcCanvas;
+          const pad = 6;
+          left = Math.max(0, left - pad);
+          top = Math.max(0, top - pad);
+          right = Math.min(w - 1, right + pad);
+          bottom = Math.min(h - 1, bottom + pad);
+
+          const out = document.createElement('canvas');
+          out.width = right - left + 1;
+          out.height = bottom - top + 1;
+          out.getContext('2d').drawImage(srcCanvas, left, top, out.width, out.height, 0, 0, out.width, out.height);
+          return out;
+        },
+
+        splitSpread(srcCanvas, splitMode, rtl) {
+          if (splitMode === 'none') return [srcCanvas];
+          const w = srcCanvas.width;
+          const h = srcCanvas.height;
+          if (w < h * 0.95) return [srcCanvas];
+
+          let slices = [];
+          if (splitMode === 'half') {
+            const hw = Math.floor(w / 2);
+            slices = [{ x: 0, w: hw }, { x: w - hw, w: hw }];
+          } else if (splitMode === 'thirds') {
+            const sw = Math.floor(w * 0.42);
+            slices = [
+              { x: 0, w: sw },
+              { x: Math.floor((w - sw) / 2), w: sw },
+              { x: w - sw, w: sw }
+            ];
+          }
+          if (rtl) slices.reverse();
+
+          return slices.map(s => {
+            const c = document.createElement('canvas');
+            c.width = s.w;
+            c.height = h;
+            c.getContext('2d').drawImage(srcCanvas, s.x, 0, s.w, h, 0, 0, s.w, h);
+            return c;
+          });
+        },
+
+        renderToEInk(srcCanvas, opts) {
+          const {
+            targetW,
+            targetH,
+            fitMode = 'fit',
+            rotateDeg = 0,
+            dithering = 'floyd-steinberg',
+            contrast = 0,
+            brightness = 0,
+            gamma = 1.0,
+            threshold = 128,
+            invertColors = false,
+            isTwoBit = false
+          } = opts;
+
+          let work = srcCanvas;
+          if (rotateDeg !== 0) {
+            const rot = document.createElement('canvas');
+            rot.width = srcCanvas.height;
+            rot.height = srcCanvas.width;
+            const rctx = rot.getContext('2d');
+            rctx.fillStyle = '#FFFFFF';
+            rctx.fillRect(0, 0, rot.width, rot.height);
+            rctx.translate(rot.width / 2, rot.height / 2);
+            rctx.rotate((rotateDeg * Math.PI) / 180);
+            rctx.drawImage(srcCanvas, -srcCanvas.width / 2, -srcCanvas.height / 2);
+            work = rot;
+          }
+
+          const out = document.createElement('canvas');
+          out.width = targetW;
+          out.height = targetH;
+          const ctx = out.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, targetW, targetH);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+
+          if (fitMode === 'stretch') {
+            ctx.drawImage(work, 0, 0, targetW, targetH);
+          } else if (fitMode === 'fill') {
+            const scale = Math.max(targetW / work.width, targetH / work.height);
+            const dw = work.width * scale;
+            const dh = work.height * scale;
+            ctx.drawImage(work, (targetW - dw) / 2, (targetH - dh) / 2, dw, dh);
+          } else {
+            const scale = Math.min(targetW / work.width, targetH / work.height);
+            const dw = work.width * scale;
+            const dh = work.height * scale;
+            ctx.drawImage(work, (targetW - dw) / 2, (targetH - dh) / 2, dw, dh);
+          }
+
+          const imgData = ctx.getImageData(0, 0, targetW, targetH);
+          const px = imgData.data;
+          const total = targetW * targetH;
+          const gray = new Float32Array(total);
+          const cFactor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+          const invGamma = 1 / Math.max(0.1, gamma);
+
+          for (let i = 0; i < total; i++) {
+            const o = i * 4;
+            let lum = 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
+            if (invertColors) lum = 255 - lum;
+            lum = cFactor * (lum + brightness - 128) + 128;
+            lum = Math.max(0, Math.min(255, lum));
+            if (gamma !== 1.0) lum = 255 * Math.pow(lum / 255, invGamma);
+            gray[i] = lum;
+          }
+
+          const quantize = (v) => {
+            if (!isTwoBit) return v < threshold ? 0 : 255;
+            if (v < 43) return 0;
+            if (v < 128) return 85;
+            if (v < 213) return 170;
+            return 255;
+          };
+
+          if (dithering === 'none') {
+            for (let i = 0; i < total; i++) gray[i] = quantize(gray[i]);
+          } else if (dithering === 'ordered') {
+            const bayer = [
+              [0, 8, 2, 10],
+              [12, 4, 14, 6],
+              [3, 11, 1, 9],
+              [15, 7, 13, 5]
+            ];
+            const spread = isTwoBit ? 64 : 180;
+            for (let y = 0; y < targetH; y++) {
+              for (let x = 0; x < targetW; x++) {
+                const i = y * targetW + x;
+                const d = ((bayer[y & 3][x & 3] + 0.5) / 16 - 0.5) * spread;
+                gray[i] = quantize(gray[i] + d);
+              }
+            }
+          } else if (dithering === 'atkinson') {
+            for (let y = 0; y < targetH; y++) {
+              for (let x = 0; x < targetW; x++) {
+                const i = y * targetW + x;
+                const oldV = gray[i];
+                const newV = quantize(oldV);
+                gray[i] = newV;
+                const err = (oldV - newV) / 8;
+                if (x + 1 < targetW) gray[i + 1] += err;
+                if (x + 2 < targetW) gray[i + 2] += err;
+                if (y + 1 < targetH) {
+                  if (x - 1 >= 0) gray[i + targetW - 1] += err;
+                  gray[i + targetW] += err;
+                  if (x + 1 < targetW) gray[i + targetW + 1] += err;
+                }
+                if (y + 2 < targetH) gray[i + targetW * 2] += err;
+              }
+            }
+          } else if (dithering === 'sierra-lite') {
+            for (let y = 0; y < targetH; y++) {
+              for (let x = 0; x < targetW; x++) {
+                const i = y * targetW + x;
+                const oldV = gray[i];
+                const newV = quantize(oldV);
+                gray[i] = newV;
+                const err = oldV - newV;
+                if (x + 1 < targetW) gray[i + 1] += (err * 2) / 4;
+                if (y + 1 < targetH) {
+                  if (x - 1 >= 0) gray[i + targetW - 1] += err / 4;
+                  gray[i + targetW] += err / 4;
+                }
+              }
+            }
+          } else {
+            for (let y = 0; y < targetH; y++) {
+              for (let x = 0; x < targetW; x++) {
+                const i = y * targetW + x;
+                const oldV = gray[i];
+                const newV = quantize(oldV);
+                gray[i] = newV;
+                const err = oldV - newV;
+                if (x + 1 < targetW) gray[i + 1] += (err * 7) / 16;
+                if (y + 1 < targetH) {
+                  if (x - 1 >= 0) gray[i + targetW - 1] += (err * 3) / 16;
+                  gray[i + targetW] += (err * 5) / 16;
+                  if (x + 1 < targetW) gray[i + targetW + 1] += err / 16;
+                }
+              }
+            }
+          }
+
+          for (let i = 0; i < total; i++) {
+            const v = Math.max(0, Math.min(255, Math.round(gray[i])));
+            const o = i * 4;
+            px[o] = v; px[o + 1] = v; px[o + 2] = v; px[o + 3] = 255;
+          }
+          ctx.putImageData(imgData, 0, 0);
+          return out;
+        },
+
+        buildOverviewSheet(pageItems, targetW, targetH, mode) {
+          const isLand = mode === 'landscape';
+          const sw = isLand ? targetH : targetW;
+          const sh = isLand ? targetW : targetH;
+          const sheet = document.createElement('canvas');
+          sheet.width = sw;
+          sheet.height = sh;
+          const ctx = sheet.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, sw, sh);
+
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, sw, 26);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = 'bold 12px "JetBrains Mono", monospace';
+          ctx.fillText(`OVERVIEW (${pageItems.length} PAGES)`, 10, 17);
+
+          const cols = isLand ? 5 : 3;
+          const rows = isLand ? 3 : 4;
+          const count = Math.min(pageItems.length, cols * rows);
+          const pad = 8;
+          const topY = 32;
+          const cw = Math.floor((sw - pad * (cols + 1)) / cols);
+          const ch = Math.floor((sh - topY - pad * (rows + 1)) / rows);
+
+          for (let i = 0; i < count; i++) {
+            const c = i % cols;
+            const r = Math.floor(i / cols);
+            const x = pad + c * (cw + pad);
+            const y = topY + pad + r * (ch + pad);
+            const pgCanvas = XTCBinary.getPageCanvas(pageItems[i]);
+            ctx.strokeStyle = '#000000';
+            ctx.strokeRect(x, y, cw, ch - 13);
+            if (pgCanvas) ctx.drawImage(pgCanvas, x + 1, y + 1, cw - 2, ch - 15);
+            ctx.fillStyle = '#000000';
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.fillText(`#${i + 1}`, x + 2, y + ch - 2);
+          }
+
+          if (isLand) {
+            const rot = document.createElement('canvas');
+            rot.width = targetW;
+            rot.height = targetH;
+            const rctx = rot.getContext('2d');
+            rctx.translate(targetW / 2, targetH / 2);
+            rctx.rotate(Math.PI / 2);
+            rctx.drawImage(sheet, -sw / 2, -sh / 2);
+            return rot;
+          }
+          return sheet;
+        }
+      };
+
+      // ---------------------------------------------------------------------
+      // 5. OPEN .XTC / .XTCH FILE HANDLER (USED BY ALL DROPZONES & PICKERS)
+      // ---------------------------------------------------------------------
+      async function openXtcBinaryFile(file) {
+        if (!file) return;
+        try {
+          setProgress(true, `Opening binary file "${file.name}"...`, 35);
+          const arrayBuffer = await file.arrayBuffer();
+          const parsed = XTCBinary.parseBinary(arrayBuffer, file.name);
+          parsed.isOpenedXtc = true;
+          state.project = parsed;
+          state.stagedCoverRawCanvas = null;
+
+          if (parsed.width === 528 && parsed.height === 792) {
+            state.presetKey = 'x3';
+            state.targetW = 528;
+            state.targetH = 792;
+          } else if (parsed.width === 480 && parsed.height === 800) {
+            state.presetKey = 'x4';
+            state.targetW = 480;
+            state.targetH = 800;
+          } else {
+            state.presetKey = 'custom';
+            state.targetW = parsed.width;
+            state.targetH = parsed.height;
+            document.getElementById('inputCustomW').value = parsed.width;
+            document.getElementById('inputCustomH').value = parsed.height;
+          }
+
+          setProgress(false);
+          switchToolTab('inspect');
+          refreshAllUI();
+          triggerRefreshFlash();
+          showToast(
+            `Opened "${parsed.metadata.title}" (${parsed.pages.length} pages, ${parsed.chapters.length} chapters)`,
+            'success'
+          );
+        } catch (err) {
+          setProgress(false);
+          showToast(`XTC Open Error: ${err.message}`, 'error');
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // 6. UI SYNCHRONIZATION & RENDERING
+      // ---------------------------------------------------------------------
+      function triggerRefreshFlash() {
+        const canvas = document.getElementById('simCanvas');
+        if (!canvas) return;
+        canvas.classList.remove('eink-refreshing');
+        void canvas.offsetWidth;
+        canvas.classList.add('eink-refreshing');
+      }
+
+      function refreshAllUI() {
+        const proj = state.project;
+        const total = proj.pages.length;
+
+        if (total === 0) proj.currentPage = 1;
+        else proj.currentPage = Math.max(1, Math.min(total, proj.currentPage));
+
+        // Device preset pills (monochrome inverted active state)
+        document.querySelectorAll('.device-btn').forEach(btn => {
+          const active = btn.dataset.preset === state.presetKey;
+          btn.className = active
+            ? 'device-btn py-1.5 px-2 rounded-md text-xs font-mono border text-center eink-btn-ink'
+            : 'device-btn py-1.5 px-2 rounded-md text-xs font-mono border text-center eink-btn';
+        });
+
+        const customBox = document.getElementById('customResBox');
+        if (state.presetKey === 'custom') {
+          customBox.classList.remove('hidden');
+          customBox.classList.add('flex');
+        } else {
+          customBox.classList.add('hidden');
+          customBox.classList.remove('flex');
+        }
+
+        document.getElementById('activeResReadout').textContent = `${state.targetW} × ${state.targetH}`;
+
+        // Export CTA
+        const ext = proj.isXTCH ? '.XTCH' : '.XTC';
+        const exportBtn = document.getElementById('btnExportPrimary');
+        exportBtn.disabled = total === 0;
+        document.getElementById('btnExportLabel').textContent = `Export ${ext} (${total}p)`;
+
+        renderSimulator(false);
+        renderDiagnosticsPanel();
+        renderLazyPageGrid();
+        renderCoverManager();
+        renderChapterEditor();
+        syncMetadataEditor();
+      }
+
+      function renderSimulator(withFlash = false) {
+        const proj = state.project;
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const total = proj.pages.length;
+
+        const deviceLabels = {
+          x4: 'X4 / Pro',
+          x3: 'X3',
+          sticky: 'Sticky',
+          custom: 'Custom'
+        };
+        document.getElementById('simDeviceBadge').textContent =
+          `${deviceLabels[state.presetKey] || 'XTEINK'} ${proj.width}×${proj.height}`;
+        document.getElementById('lblNavTotal').textContent = total;
+
+        const inpPage = document.getElementById('inpNavPage');
+        inpPage.value = total === 0 ? 0 : proj.currentPage;
+        inpPage.max = Math.max(1, total);
+
+        if (total === 0) {
+          canvas.width = proj.width;
+          canvas.height = proj.height;
+          ctx.fillStyle = '#ECE8DF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // Decorative E-Ink Screen Frame & Dithered Border
+          ctx.strokeStyle = '#151513';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+
+          ctx.fillStyle = '#151513';
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 17px "JetBrains Mono", monospace';
+          ctx.fillText('E-INK DISPLAY STANDBY', canvas.width / 2, canvas.height / 2 - 14);
+          ctx.font = '14px "Newsreader", Georgia, serif';
+          ctx.fillText('Drop .XTC, .XTCH, .CBZ, PDF, or EPUB to begin', canvas.width / 2, canvas.height / 2 + 14);
+
+          document.getElementById('simFormatTag').textContent = proj.isXTCH ? 'XTH 2-BIT' : 'XTG 1-BIT';
+          document.getElementById('simDimTag').textContent = `${proj.width}×${proj.height} PX`;
+          document.getElementById('simActiveChapter').textContent = 'No pages loaded';
+        } else {
+          const page = proj.pages[proj.currentPage - 1];
+          const decodedCanvas = XTCBinary.getPageCanvas(page, state.xthSwapBitOrder);
+
+          canvas.width = page.width;
+          canvas.height = page.height;
+          if (decodedCanvas) {
+            ctx.drawImage(decodedCanvas, 0, 0);
+          }
+
+          if (withFlash) {
+            triggerRefreshFlash();
+          }
+
+          document.getElementById('simFormatTag').textContent = page.isTwoBit ? 'XTH 2-BIT' : 'XTG 1-BIT';
+          document.getElementById('simDimTag').textContent = `${page.width}×${page.height} PX`;
+
+          const activeCh = proj.chapters.find(
+            c => proj.currentPage >= c.startPage && proj.currentPage <= c.endPage
+          );
+          document.getElementById('simActiveChapter').textContent = activeCh
+            ? `${activeCh.title} (p.${activeCh.startPage}–${activeCh.endPage})`
+            : `Page ${proj.currentPage} (Unassigned section)`;
+        }
+
+        if (state.zoom100) {
+          canvas.style.width = `${canvas.width}px`;
+          canvas.style.height = `${canvas.height}px`;
+          canvas.style.maxHeight = 'none';
+        } else {
+          canvas.style.width = 'auto';
+          canvas.style.height = 'auto';
+          canvas.style.maxHeight = '470px';
+          canvas.style.maxWidth = '100%';
+        }
+      }
+
+      function jumpToPage(pageNum, flash = true) {
+        const total = state.project.pages.length;
+        if (total === 0) return;
+        state.project.currentPage = Math.max(1, Math.min(total, Number(pageNum) || 1));
+        renderSimulator(flash);
+      }
+
+      // ---------------------------------------------------------------------
+      // 7. DIAGNOSTICS PANEL & INTERSECTION-OBSERVER LAZY PAGE GRID
+      // ---------------------------------------------------------------------
+      function renderDiagnosticsPanel() {
+        const proj = state.project;
+        const d = proj.diagnostics;
+
+        document.getElementById('diagMagicBadge').textContent = proj.isXTCH ? 'XTCH' : 'XTC\\0';
+        document.getElementById('diagVersion').textContent = d?.version || '0x0100';
+        document.getElementById('diagRes').textContent = `${proj.width} × ${proj.height}`;
+        document.getElementById('diagPages').textContent = proj.pages.length;
+        document.getElementById('diagReadDir').textContent = proj.readDirection;
+        document.getElementById('diagMetaOff').textContent = d ? toHex(d.metadataOffset) : '0x38';
+        document.getElementById('diagIdxOff').textContent = d ? toHex(d.indexOffset) : '—';
+        document.getElementById('diagDataOff').textContent = d ? toHex(d.dataOffset) : '—';
+        document.getElementById('diagChapOff').textContent = d ? toHex(d.chapterOffset) : '0x0';
+        document.getElementById('diagChapCnt').textContent = proj.chapters.length;
+        document.getElementById('diagFirstPageHdr').textContent = d?.firstPageHdr || (proj.pages.length ? `${proj.isXTCH ? 'XTH' : 'XTG'}\\0` : '—');
+
+        const warnBox = document.getElementById('diagWarnings');
+        if (d?.warnings && d.warnings.length > 0) {
+          warnBox.classList.remove('hidden');
+          warnBox.innerHTML = d.warnings.map(w => `<div>[!] ${w}</div>`).join('');
+        } else {
+          warnBox.classList.add('hidden');
+          warnBox.innerHTML = '';
+        }
+      }
+
+      let lazyObserver = null;
+
+      function renderLazyPageGrid() {
+        const grid = document.getElementById('lazyPageGrid');
+        const pages = state.project.pages;
+        document.getElementById('lblGridPageCount').textContent = `${pages.length} pages`;
+
+        if (lazyObserver) {
+          lazyObserver.disconnect();
+          lazyObserver = null;
+        }
+
+        if (pages.length === 0) {
+          grid.innerHTML = '<p class="col-span-full text-xs eink-muted font-mono text-center py-6">No pages loaded.</p>';
+          return;
+        }
+
+        lazyObserver = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              const canvasEl = entry.target;
+              const idx = Number(canvasEl.dataset.pageIdx);
+              const pg = state.project.pages[idx];
+              if (pg && !canvasEl.dataset.rendered) {
+                const decoded = XTCBinary.getPageCanvas(pg, false);
+                if (decoded) {
+                  canvasEl.width = pg.width;
+                  canvasEl.height = pg.height;
+                  canvasEl.getContext('2d').drawImage(decoded, 0, 0);
+                  canvasEl.dataset.rendered = '1';
+                }
+              }
+              lazyObserver.unobserve(canvasEl);
+            }
+          },
+          { root: grid, rootMargin: '140px' }
+        );
+
+        grid.innerHTML = '';
+        const frag = document.createDocumentFragment();
+
+        pages.forEach((pg, idx) => {
+          const pageNum = idx + 1;
+          const isCurr = pageNum === state.project.currentPage;
+
+          const card = document.createElement('div');
+          card.className = `p-1.5 rounded-md border-[1.5px] cursor-pointer flex flex-col items-center ${
+            isCurr
+              ? 'border-[var(--border-ink)] bg-[var(--ink-primary)] text-[var(--bg-card)] font-bold'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--border-ink)]'
+          }`;
+
+          const thumb = document.createElement('canvas');
+          thumb.dataset.pageIdx = String(idx);
+          thumb.className = 'eink-pixel-canvas w-full h-24 object-contain rounded-sm bg-[#ECE8DF] border border-[var(--border-ink)]';
+          lazyObserver.observe(thumb);
+
+          const bar = document.createElement('div');
+          bar.className = 'w-full flex items-center justify-between mt-1 text-[10px] font-mono';
+          bar.innerHTML = `
+            <span class="font-bold">P.${pageNum} <span class="opacity-70">${pg.isTwoBit ? 'XTH' : 'XTG'}</span></span>
+            <div class="flex items-center gap-0.5">
+              <button type="button" data-pact="left" title="Move Left" class="px-1 hover:underline">←</button>
+              <button type="button" data-pact="right" title="Move Right" class="px-1 hover:underline">→</button>
+              <button type="button" data-pact="del" title="Delete Page" class="px-1 font-bold hover:underline">×</button>
+            </div>
+          `;
+
+          card.appendChild(thumb);
+          card.appendChild(bar);
+
+          card.addEventListener('click', (e) => {
+            const act = e.target?.dataset?.pact;
+            if (act === 'left' && idx > 0) {
+              [pages[idx - 1], pages[idx]] = [pages[idx], pages[idx - 1]];
+              state.project.currentPage = idx;
+              refreshAllUI();
+              return;
+            }
+            if (act === 'right' && idx < pages.length - 1) {
+              [pages[idx + 1], pages[idx]] = [pages[idx], pages[idx + 1]];
+              state.project.currentPage = idx + 2;
+              refreshAllUI();
+              return;
+            }
+            if (act === 'del') {
+              removePageAt(idx);
+              return;
+            }
+            jumpToPage(pageNum, true);
+            renderLazyPageGrid();
+          });
+
+          frag.appendChild(card);
+        });
+
+        grid.appendChild(frag);
+      }
+
+      function removePageAt(idx) {
+        const proj = state.project;
+        if (idx < 0 || idx >= proj.pages.length) return;
+        proj.pages.splice(idx, 1);
+
+        const removed1 = idx + 1;
+        proj.chapters.forEach(ch => {
+          if (ch.startPage > removed1) ch.startPage = Math.max(1, ch.startPage - 1);
+          if (ch.endPage >= removed1) ch.endPage = Math.max(ch.startPage, ch.endPage - 1);
+        });
+
+        if (proj.pages.length === 0) {
+          proj.metadata.coverPage = 0;
+        } else if (proj.metadata.coverPage > proj.pages.length) {
+          proj.metadata.coverPage = 1;
+        }
+
+        refreshAllUI();
+        showToast(`Deleted Page ${removed1}`, 'info');
+      }
+
+      // ---------------------------------------------------------------------
+      // 8. RIGHT INSPECTOR: COVER MANAGER, CHAPTER MANAGER & METADATA EDITOR
+      // ---------------------------------------------------------------------
+      function renderCoverManager() {
+        const proj = state.project;
+        const canvas = document.getElementById('coverThumbCanvas');
+        const ctx = canvas.getContext('2d');
+        const btnPrepend = document.getElementById('btnCoverPrepend');
+        const btnReplace = document.getElementById('btnCoverReplace');
+        const note = document.getElementById('coverStagingNote');
+
+        if (state.stagedCoverRawCanvas) {
+          const fitMode = document.getElementById('selCoverFitMode').value;
+          const preview = EInkEngine.renderToEInk(state.stagedCoverRawCanvas, {
+            targetW: proj.width,
+            targetH: proj.height,
+            fitMode,
+            dithering: state.mangaOpts.dithering,
+            isTwoBit: proj.isXTCH
+          });
+          canvas.width = preview.width;
+          canvas.height = preview.height;
+          ctx.drawImage(preview, 0, 0);
+
+          document.getElementById('coverBadgeStatus').textContent = 'Staged Preview';
+          note.classList.remove('hidden');
+          btnPrepend.disabled = false;
+          btnReplace.disabled = proj.pages.length === 0;
+        } else if (proj.pages.length > 0) {
+          const covIdx =
+            proj.metadata.coverPage > 0 && proj.metadata.coverPage <= proj.pages.length
+              ? proj.metadata.coverPage - 1
+              : 0;
+          const pgCanvas = XTCBinary.getPageCanvas(proj.pages[covIdx]);
+          canvas.width = proj.width;
+          canvas.height = proj.height;
+          if (pgCanvas) ctx.drawImage(pgCanvas, 0, 0);
+
+          document.getElementById('coverBadgeStatus').textContent =
+            proj.metadata.coverPage > 0 ? `Page ${covIdx + 1}` : 'Page 1 (Unset)';
+          note.classList.add('hidden');
+          btnPrepend.disabled = true;
+          btnReplace.disabled = true;
+        } else {
+          canvas.width = proj.width;
+          canvas.height = proj.height;
+          ctx.fillStyle = '#ECE8DF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          document.getElementById('coverBadgeStatus').textContent = 'Empty';
+          note.classList.add('hidden');
+          btnPrepend.disabled = true;
+          btnReplace.disabled = true;
+        }
+      }
+
+      function commitCover(mode) {
+        if (!state.stagedCoverRawCanvas) return;
+        const proj = state.project;
+        const fitMode = document.getElementById('selCoverFitMode').value;
+        const dithered = EInkEngine.renderToEInk(state.stagedCoverRawCanvas, {
+          targetW: proj.width,
+          targetH: proj.height,
+          fitMode,
+          dithering: state.mangaOpts.dithering,
+          isTwoBit: proj.isXTCH
+        });
+
+        const newPage = {
+          id: uid('pg'),
+          width: proj.width,
+          height: proj.height,
+          isTwoBit: proj.isXTCH,
+          rawBlock: proj.isXTCH ? XTCBinary.encodeXTHBlock(dithered) : XTCBinary.encodeXTGBlock(dithered),
+          _canvas: dithered
+        };
+
+        if (mode === 'prepend' || proj.pages.length === 0) {
+          proj.pages.unshift(newPage);
+          if (proj.pages.length > 1) {
+            proj.chapters.forEach(ch => {
+              ch.startPage += 1;
+              ch.endPage += 1;
+            });
+          }
+          showToast('Inserted new cover at Page 1 & shifted chapters +1', 'success');
+        } else {
+          proj.pages[0] = newPage;
+          showToast('Replaced Page 1 in-place', 'success');
+        }
+
+        proj.metadata.coverPage = 1;
+        proj.currentPage = 1;
+        state.stagedCoverRawCanvas = null;
+        refreshAllUI();
+      }
+
+      let dragChapterIdx = null;
+
+      function renderChapterEditor() {
+        const list = document.getElementById('chapterEditorList');
+        const chapters = state.project.chapters;
+        const maxP = Math.max(1, state.project.pages.length);
+
+        document.getElementById('chapterCountBadge').textContent = `${chapters.length} entries`;
+
+        if (chapters.length === 0) {
+          list.innerHTML =
+            '<p class="text-xs eink-muted font-mono text-center py-5">No chapters yet. Click "+ At Current Page" above.</p>';
+          return;
+        }
+
+        list.innerHTML = '';
+        chapters.forEach((ch, idx) => {
+          const row = document.createElement('div');
+          row.draggable = true;
+          row.className =
+            'p-2 rounded-md eink-sub flex flex-wrap items-center gap-1.5 text-xs';
+
+          row.innerHTML = `
+            <span class="cursor-grab font-mono eink-muted select-none px-0.5" title="Drag to reorder">⋮⋮</span>
+            <span class="px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-bold bg-[var(--ink-primary)] text-[var(--bg-card)]">#${idx + 1}</span>
+            <input type="text" data-cfield="title" value="${ch.title.replace(/"/g, '&quot;')}"
+              class="flex-1 min-w-[110px] px-2 py-1 rounded-sm text-xs eink-input font-serif font-medium" />
+            <div class="flex items-center gap-1 font-mono text-[11px]">
+              <input type="number" data-cfield="startPage" min="1" max="${maxP}" value="${ch.startPage}" title="Start Page"
+                class="w-12 px-1 py-1 rounded-sm text-center eink-input font-bold" />
+              <span>–</span>
+              <input type="number" data-cfield="endPage" min="1" max="${maxP}" value="${ch.endPage}" title="End Page"
+                class="w-12 px-1 py-1 rounded-sm text-center eink-input font-bold" />
+            </div>
+            <div class="flex items-center gap-0.5 ml-auto">
+              <button type="button" data-cact="jump" class="px-1.5 py-1 rounded-sm text-[10px] font-mono font-bold eink-btn">Go</button>
+              <button type="button" data-cact="up" class="px-1 py-1 rounded-sm text-[11px] font-mono eink-btn" ${idx === 0 ? 'disabled' : ''}>↑</button>
+              <button type="button" data-cact="down" class="px-1 py-1 rounded-sm text-[11px] font-mono eink-btn" ${idx === chapters.length - 1 ? 'disabled' : ''}>↓</button>
+              <button type="button" data-cact="del" class="px-1.5 py-1 rounded-sm text-xs font-mono font-bold eink-btn-danger">×</button>
+            </div>
+          `;
+
+          row.querySelectorAll('input').forEach(inp => {
+            inp.addEventListener('change', (e) => {
+              const f = e.target.dataset.cfield;
+              if (f === 'title') {
+                ch.title = e.target.value.trim() || `Chapter ${idx + 1}`;
+              } else if (f === 'startPage') {
+                ch.startPage = Math.max(1, Math.min(maxP, parseInt(e.target.value, 10) || 1));
+                if (ch.endPage < ch.startPage) ch.endPage = ch.startPage;
+              } else if (f === 'endPage') {
+                ch.endPage = Math.max(ch.startPage, Math.min(maxP, parseInt(e.target.value, 10) || ch.startPage));
+              }
+              refreshAllUI();
+            });
+          });
+
+          row.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const act = btn.dataset.cact;
+              if (act === 'jump') {
+                jumpToPage(ch.startPage, true);
+              } else if (act === 'up' && idx > 0) {
+                [chapters[idx - 1], chapters[idx]] = [chapters[idx], chapters[idx - 1]];
+                refreshAllUI();
+              } else if (act === 'down' && idx < chapters.length - 1) {
+                [chapters[idx + 1], chapters[idx]] = [chapters[idx], chapters[idx + 1]];
+                refreshAllUI();
+              } else if (act === 'del') {
+                chapters.splice(idx, 1);
+                refreshAllUI();
+              }
+            });
+          });
+
+          row.addEventListener('dragstart', (e) => {
+            dragChapterIdx = idx;
+            row.classList.add('chapter-row-dragging');
+            e.dataTransfer.effectAllowed = 'move';
+          });
+          row.addEventListener('dragend', () => {
+            row.classList.remove('chapter-row-dragging');
+            dragChapterIdx = null;
+          });
+          row.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+          });
+          row.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (dragChapterIdx === null || dragChapterIdx === idx) return;
+            const [moved] = chapters.splice(dragChapterIdx, 1);
+            chapters.splice(idx, 0, moved);
+            dragChapterIdx = null;
+            refreshAllUI();
+          });
+
+          list.appendChild(row);
+        });
+      }
+
+      function syncMetadataEditor() {
+        const meta = state.project.metadata;
+        const tEl = document.getElementById('inpMetaTitle');
+        const aEl = document.getElementById('inpMetaAuthor');
+        const pEl = document.getElementById('inpMetaPublisher');
+        const lEl = document.getElementById('inpMetaLang');
+        const cEl = document.getElementById('inpMetaCoverIdx');
+        const tsEl = document.getElementById('inpMetaCreated');
+
+        if (document.activeElement !== tEl) tEl.value = meta.title || '';
+        if (document.activeElement !== aEl) aEl.value = meta.author || '';
+        if (document.activeElement !== pEl) pEl.value = meta.publisher || '';
+        if (document.activeElement !== lEl) lEl.value = meta.language || 'en';
+        if (document.activeElement !== cEl) cEl.value = meta.coverPage || 0;
+
+        document.getElementById('cntMetaTitle').textContent = `${utf8Len(meta.title)} / 127 B`;
+        document.getElementById('cntMetaAuthor').textContent = `${utf8Len(meta.author)}/63`;
+        document.getElementById('cntMetaPublisher').textContent = `${utf8Len(meta.publisher)}/31`;
+        document.getElementById('cntMetaLang').textContent = `${utf8Len(meta.language)}/15`;
+        document.getElementById('selMetaDir').value = String(state.project.readDirection || 0);
+
+        if (document.activeElement !== tsEl && meta.createTime) {
+          const d = new Date(meta.createTime * 1000);
+          const pad = n => String(n).padStart(2, '0');
+          tsEl.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // 9. SOURCE CONVERTERS (MANGA/CBZ, PDF/EPUB/TXT, MERGE/SPLIT)
+      // ---------------------------------------------------------------------
+      function loadBlobAsCanvas(blob) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            const c = document.createElement('canvas');
+            c.width = img.naturalWidth || img.width;
+            c.height = img.naturalHeight || img.height;
+            c.getContext('2d').drawImage(img, 0, 0);
+            resolve(c);
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error('Failed to decode image.'));
+          };
+          img.src = url;
+        });
+      }
+
+      async function convertMangaBatch() {
+        if (state.stagedMangaFiles.length === 0) {
+          showToast('Select CBZ/ZIP or image files first.', 'warn');
+          return;
+        }
+        try {
+          setProgress(true, 'Extracting & sorting images...', 10);
+          const imageBlobs = [];
+          for (const f of state.stagedMangaFiles) {
+            if (/\.(cbz|zip)$/i.test(f.name)) {
+              if (!window.JSZip) throw new Error('JSZip not loaded.');
+              const zip = await window.JSZip.loadAsync(f);
+              const entries = Object.values(zip.files)
+                .filter(e => !e.dir && /\.(png|jpe?g|webp|gif|bmp)$/i.test(e.name))
+                .sort((a, b) => naturalSort(a.name, b.name));
+              for (const ent of entries) {
+                imageBlobs.push({ name: ent.name, blob: await ent.async('blob') });
+              }
+            } else {
+              imageBlobs.push({ name: f.name, blob: f });
+            }
+          }
+
+          if (state.stagedMangaFiles.length > 1) {
+            imageBlobs.sort((a, b) => naturalSort(a.name, b.name));
+          }
+          if (imageBlobs.length === 0) throw new Error('No image files found.');
+
+          const o = state.mangaOpts;
+          const W = state.targetW;
+          const H = state.targetH;
+          const pages = [];
+
+          for (let i = 0; i < imageBlobs.length; i++) {
+            setProgress(
+              true,
+              `Dithering ${i + 1}/${imageBlobs.length}: ${imageBlobs[i].name}`,
+              12 + Math.round((i / imageBlobs.length) * 82)
+            );
+            let raw = await loadBlobAsCanvas(imageBlobs[i].blob);
+            if (o.autoTrim) raw = EInkEngine.autoTrim(raw);
+
+            const isCover = i === 0 && o.keepCoverPortrait;
+            const slices = isCover ? [raw] : EInkEngine.splitSpread(raw, o.pageSplit, o.splitRtl);
+
+            for (const sl of slices) {
+              let rot = 0;
+              if (!isCover && o.orientation === 'landscape') {
+                rot = o.flipClockwise ? 90 : -90;
+              }
+              const dithered = EInkEngine.renderToEInk(sl, {
+                targetW: W,
+                targetH: H,
+                fitMode: 'fit',
+                rotateDeg: rot,
+                dithering: o.dithering,
+                contrast: o.contrast,
+                brightness: o.brightness,
+                gamma: o.gamma,
+                threshold: o.threshold,
+                invertColors: o.invertColors,
+                isTwoBit: o.twoBitXtch
+              });
+              pages.push({
+                id: uid('pg'),
+                width: W,
+                height: H,
+                isTwoBit: o.twoBitXtch,
+                rawBlock: o.twoBitXtch ? XTCBinary.encodeXTHBlock(dithered) : XTCBinary.encodeXTGBlock(dithered),
+                _canvas: dithered
+              });
+            }
+          }
+
+          if (o.pageOverview !== 'none' && pages.length > 0) {
+            const ov = EInkEngine.buildOverviewSheet(pages, W, H, o.pageOverview);
+            pages.unshift({
+              id: uid('pg'),
+              width: W,
+              height: H,
+              isTwoBit: o.twoBitXtch,
+              rawBlock: o.twoBitXtch ? XTCBinary.encodeXTHBlock(ov) : XTCBinary.encodeXTGBlock(ov),
+              _canvas: ov
+            });
+          }
+
+          const base = state.stagedMangaFiles[0].name.replace(/\.(cbz|zip|png|jpe?g|webp|gif|bmp)$/i, '');
+          state.project = {
+            fileName: `${base}.${o.twoBitXtch ? 'xtch' : 'xtc'}`,
+            isXTCH: o.twoBitXtch,
+            version: 0x0100,
+            width: W,
+            height: H,
+            readDirection: o.splitRtl ? 1 : 0,
+            currentPage: 1,
+            metadata: {
+              title: base,
+              author: '',
+              publisher: 'XTEerminal',
+              language: 'ja',
+              createTime: Math.floor(Date.now() / 1000),
+              coverPage: 1
+            },
+            chapters: [{ id: uid('ch'), title: base, startPage: 1, endPage: pages.length }],
+            pages,
+            diagnostics: null
+          };
+
+          setProgress(false);
+          refreshAllUI();
+          triggerRefreshFlash();
+          showToast(`Converted ${pages.length} pages!`, 'success');
+        } catch (err) {
+          setProgress(false);
+          showToast(`Manga Error: ${err.message}`, 'error');
+        }
+      }
+
+      async function convertDocFile() {
+        const file = state.stagedDocFile;
+        if (!file) {
+          showToast('Select a .PDF, .EPUB, or .TXT file first.', 'warn');
+          return;
+        }
+        const W = state.targetW;
+        const H = state.targetH;
+        const fontSize = Math.max(12, parseInt(document.getElementById('inpDocFontSize').value, 10) || 20);
+        const margin = Math.max(8, parseInt(document.getElementById('inpDocMargin').value, 10) || 26);
+        const dither = document.getElementById('selDocDither').value;
+        const isTwoBit = document.getElementById('chkDocTwoBit').checked;
+        const extractOutline = document.getElementById('chkDocExtractPdfOutline').checked;
+        const base = file.name.replace(/\.(pdf|epub|txt)$/i, '');
+
+        try {
+          if (/\.pdf$/i.test(file.name)) {
+            if (!window.pdfjsLib) throw new Error('PDF.js failed to load.');
+            setProgress(true, 'Loading PDF...', 10);
+            const buf = await file.arrayBuffer();
+            const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+            const total = pdf.numPages;
+            const pages = [];
+
+            for (let p = 1; p <= total; p++) {
+              setProgress(true, `Rendering PDF page ${p}/${total}...`, 15 + Math.round((p / total) * 78));
+              const page = await pdf.getPage(p);
+              const vp1 = page.getViewport({ scale: 1 });
+              const scale = Math.max(W / vp1.width, H / vp1.height) * 1.4;
+              const vp = page.getViewport({ scale });
+              const tmp = document.createElement('canvas');
+              tmp.width = Math.floor(vp.width);
+              tmp.height = Math.floor(vp.height);
+              const tctx = tmp.getContext('2d');
+              tctx.fillStyle = '#FFFFFF';
+              tctx.fillRect(0, 0, tmp.width, tmp.height);
+              await page.render({ canvasContext: tctx, viewport: vp }).promise;
+
+              const dithered = EInkEngine.renderToEInk(tmp, {
+                targetW: W,
+                targetH: H,
+                fitMode: 'fit',
+                dithering: dither,
+                isTwoBit
+              });
+              pages.push({
+                id: uid('pg'),
+                width: W,
+                height: H,
+                isTwoBit,
+                rawBlock: isTwoBit ? XTCBinary.encodeXTHBlock(dithered) : XTCBinary.encodeXTGBlock(dithered),
+                _canvas: dithered
+              });
+            }
+
+            const chapters = [];
+            if (extractOutline) {
+              try {
+                const outline = await pdf.getOutline();
+                if (outline && outline.length > 0) {
+                  for (const item of outline) {
+                    let destPage = 1;
+                    if (typeof item.dest === 'string') {
+                      const dest = await pdf.getDestination(item.dest);
+                      if (dest && dest[0]) destPage = (await pdf.getPageIndex(dest[0])) + 1;
+                    } else if (Array.isArray(item.dest) && item.dest[0]) {
+                      destPage = (await pdf.getPageIndex(item.dest[0])) + 1;
+                    }
+                    chapters.push({
+                      id: uid('ch'),
+                      title: item.title || `Bookmark ${chapters.length + 1}`,
+                      startPage: Math.max(1, Math.min(pages.length, destPage)),
+                      endPage: pages.length
+                    });
+                  }
+                  chapters.sort((a, b) => a.startPage - b.startPage);
+                  for (let i = 0; i < chapters.length - 1; i++) {
+                    chapters[i].endPage = Math.max(chapters[i].startPage, chapters[i + 1].startPage - 1);
+                  }
+                }
+              } catch {
+                // Ignore outline errors
+              }
+            }
+
+            state.project = {
+              fileName: `${base}.${isTwoBit ? 'xtch' : 'xtc'}`,
+              isXTCH: isTwoBit,
+              version: 0x0100,
+              width: W,
+              height: H,
+              readDirection: 0,
+              currentPage: 1,
+              metadata: {
+                title: base,
+                author: '',
+                publisher: 'PDF',
+                language: 'en',
+                createTime: Math.floor(Date.now() / 1000),
+                coverPage: 1
+              },
+              chapters: chapters.length ? chapters : [{ id: uid('ch'), title: base, startPage: 1, endPage: pages.length }],
+              pages,
+              diagnostics: null
+            };
+            setProgress(false);
+            refreshAllUI();
+            triggerRefreshFlash();
+            showToast(`Rendered ${pages.length} PDF pages!`, 'success');
+          } else {
+            setProgress(true, 'Typesetting & paginating document...', 30);
+            const blocks = [];
+            let docTitle = base;
+            let docAuthor = '';
+
+            if (/\.epub$/i.test(file.name)) {
+              if (!window.JSZip) throw new Error('JSZip not loaded.');
+              const zip = await window.JSZip.loadAsync(file);
+              const contXml = await zip.file('META-INF/container.xml')?.async('text');
+              if (!contXml) throw new Error('Missing META-INF/container.xml in EPUB.');
+              const parser = new DOMParser();
+              const contDoc = parser.parseFromString(contXml, 'application/xml');
+              const opfPath = contDoc.querySelector('rootfile')?.getAttribute('full-path');
+              const opfDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
+              const opfDoc = parser.parseFromString(await zip.file(opfPath).async('text'), 'application/xml');
+
+              docTitle = opfDoc.querySelector('metadata title, dc\\:title')?.textContent?.trim() || base;
+              docAuthor = opfDoc.querySelector('metadata creator, dc\\:creator')?.textContent?.trim() || '';
+
+              const manifest = {};
+              opfDoc.querySelectorAll('manifest > item').forEach(it => {
+                manifest[it.getAttribute('id')] = decodeURIComponent(it.getAttribute('href') || '');
+              });
+              const spine = Array.from(opfDoc.querySelectorAll('spine > itemref')).map(r => r.getAttribute('idref'));
+
+              for (let i = 0; i < spine.length; i++) {
+                const href = manifest[spine[i]];
+                if (!href) continue;
+                const xhtml = await zip.file(opfDir + href)?.async('text');
+                if (!xhtml) continue;
+                const hDoc = parser.parseFromString(xhtml, 'text/html');
+                const heading = hDoc.querySelector('h1, h2, h3, title')?.textContent?.trim() || `Chapter ${i + 1}`;
+                blocks.push({ type: 'chapter', text: heading });
+                hDoc.querySelectorAll('p, li, blockquote').forEach(p => {
+                  const t = p.textContent.replace(/\s+/g, ' ').trim();
+                  if (t && t !== heading) blocks.push({ type: 'para', text: t });
+                });
+              }
+            } else {
+              const txt = await file.text();
+              const chPattern = /^(Chapter\s+\d+|Part\s+\d+|Prologue|Epilogue|第.+[章回節卷])\b.*/i;
+              txt.split(/\r?\n/).forEach(rawLine => {
+                const line = rawLine.trim();
+                if (!line) return;
+                if (chPattern.test(line) && line.length < 85) blocks.push({ type: 'chapter', text: line });
+                else blocks.push({ type: 'para', text: line });
+              });
+            }
+
+            const pages = [];
+            const chapters = [];
+            const maxW = W - margin * 2;
+            const lineH = Math.round(fontSize * 1.45);
+            let canvas = document.createElement('canvas');
+            canvas.width = W; canvas.height = H;
+            let ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+            let y = margin + fontSize;
+            let curCh = null;
+
+            const flush = () => {
+              const dithered = EInkEngine.renderToEInk(canvas, { targetW: W, targetH: H, dithering: dither, isTwoBit });
+              pages.push({
+                id: uid('pg'),
+                width: W,
+                height: H,
+                isTwoBit,
+                rawBlock: isTwoBit ? XTCBinary.encodeXTHBlock(dithered) : XTCBinary.encodeXTGBlock(dithered),
+                _canvas: dithered
+              });
+              canvas = document.createElement('canvas');
+              canvas.width = W; canvas.height = H;
+              ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+              y = margin + fontSize;
+            };
+
+            for (const b of blocks) {
+              if (b.type === 'chapter') {
+                if (y > margin + fontSize * 1.5) flush();
+                const start1 = pages.length + 1;
+                if (curCh) curCh.endPage = Math.max(curCh.startPage, start1 - 1);
+                curCh = { id: uid('ch'), title: b.text.slice(0, 78), startPage: start1, endPage: start1 };
+                chapters.push(curCh);
+                ctx.fillStyle = '#000000';
+                ctx.font = `bold ${Math.round(fontSize * 1.25)}px Georgia, serif`;
+                ctx.fillText(b.text.slice(0, 42), margin, y);
+                y += Math.round(lineH * 1.6);
+                continue;
+              }
+              ctx.fillStyle = '#000000';
+              ctx.font = `${fontSize}px Georgia, serif`;
+              let line = '';
+              for (const w of b.text.split(/\s+/)) {
+                const test = line ? `${line} ${w}` : w;
+                if (ctx.measureText(test).width > maxW && line) {
+                  if (y > H - margin) {
+                    flush();
+                    ctx.fillStyle = '#000000';
+                    ctx.font = `${fontSize}px Georgia, serif`;
+                  }
+                  ctx.fillText(line, margin, y);
+                  y += lineH;
+                  line = w;
+                } else {
+                  line = test;
+                }
+              }
+              if (line) {
+                if (y > H - margin) {
+                  flush();
+                  ctx.fillStyle = '#000000';
+                  ctx.font = `${fontSize}px Georgia, serif`;
+                }
+                ctx.fillText(line, margin, y);
+                y += Math.round(lineH * 1.3);
+              }
+            }
+            if (y > margin + fontSize || pages.length === 0) flush();
+            if (curCh) curCh.endPage = pages.length;
+
+            state.project = {
+              fileName: `${base}.${isTwoBit ? 'xtch' : 'xtc'}`,
+              isXTCH: isTwoBit,
+              version: 0x0100,
+              width: W,
+              height: H,
+              readDirection: 0,
+              currentPage: 1,
+              metadata: {
+                title: docTitle,
+                author: docAuthor,
+                publisher: 'XTEerminal',
+                language: 'en',
+                createTime: Math.floor(Date.now() / 1000),
+                coverPage: 1
+              },
+              chapters: chapters.length ? chapters : [{ id: uid('ch'), title: docTitle, startPage: 1, endPage: pages.length }],
+              pages,
+              diagnostics: null
+            };
+            setProgress(false);
+            refreshAllUI();
+            triggerRefreshFlash();
+            showToast(`Paginated into ${pages.length} pages & ${state.project.chapters.length} chapters!`, 'success');
+          }
+        } catch (err) {
+          setProgress(false);
+          showToast(`Document Error: ${err.message}`, 'error');
+        }
+      }
+
+      function renderMergeList() {
+        const box = document.getElementById('mergeListContainer');
+        if (state.mergeQueue.length === 0) {
+          box.innerHTML =
+            '<p class="text-xs eink-muted font-mono text-center py-3">Queue 2 or more .xtc / .xtch files to combine pages &amp; offset-adjust chapters.</p>';
+          return;
+        }
+        box.innerHTML = '';
+        state.mergeQueue.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[var(--bg-card)] border border-[var(--border-ink)] text-xs';
+          row.innerHTML = `
+            <div class="truncate">
+              <span class="px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-bold bg-[var(--ink-primary)] text-[var(--bg-card)]">#${idx + 1}</span>
+              <span class="font-medium ml-1.5">${item.fileName}</span>
+              <span class="font-mono text-[10px] eink-muted ml-1">(${item.pages.length}p · ${item.chapters.length}ch)</span>
+            </div>
+            <div class="flex gap-1 shrink-0 font-mono">
+              <button type="button" data-mact="up" class="px-1.5 py-0.5 rounded-sm eink-btn">↑</button>
+              <button type="button" data-mact="down" class="px-1.5 py-0.5 rounded-sm eink-btn">↓</button>
+              <button type="button" data-mact="del" class="px-1.5 py-0.5 rounded-sm eink-btn-danger">×</button>
+            </div>
+          `;
+          row.querySelector('[data-mact="up"]').onclick = () => {
+            if (idx > 0) {
+              [state.mergeQueue[idx - 1], state.mergeQueue[idx]] = [state.mergeQueue[idx], state.mergeQueue[idx - 1]];
+              renderMergeList();
+            }
+          };
+          row.querySelector('[data-mact="down"]').onclick = () => {
+            if (idx < state.mergeQueue.length - 1) {
+              [state.mergeQueue[idx + 1], state.mergeQueue[idx]] = [state.mergeQueue[idx], state.mergeQueue[idx + 1]];
+              renderMergeList();
+            }
+          };
+          row.querySelector('[data-mact="del"]').onclick = () => {
+            state.mergeQueue.splice(idx, 1);
+            renderMergeList();
+          };
+          box.appendChild(row);
+        });
+      }
+
+      // ---------------------------------------------------------------------
+      // 10. TAB SWITCHING & EVENT BINDING
+      // ---------------------------------------------------------------------
+      function switchToolTab(tabKey) {
+        state.activeToolTab = tabKey;
+        document.querySelectorAll('.tool-tab-btn').forEach(btn => {
+          const active = btn.dataset.tooltab === tabKey;
+          btn.className = active
+            ? 'tool-tab-btn py-2 px-2 rounded-md text-xs font-mono font-bold eink-btn-ink'
+            : 'tool-tab-btn py-2 px-2 rounded-md text-xs font-mono font-bold eink-btn';
+        });
+        document.querySelectorAll('.tool-tab-panel').forEach(panel => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${tabKey}`);
+        });
+
+        const showInspector = tabKey === 'inspect' || Boolean(state.project.isOpenedXtc);
+        const leftCol = document.getElementById('leftSourceColumn');
+        const centerCol = document.getElementById('centerSimulatorColumn');
+        const rightCol = document.getElementById('rightInspectorColumn');
+
+        if (showInspector) {
+          leftCol.className = 'lg:col-span-4 flex flex-col gap-3.5';
+          centerCol.className = 'lg:col-span-4 lg:sticky lg:top-[76px] flex flex-col gap-3';
+          rightCol.className = 'lg:col-span-4 flex flex-col gap-3.5';
+        } else {
+          leftCol.className = 'lg:col-span-6 flex flex-col gap-3.5';
+          centerCol.className = 'lg:col-span-6 lg:sticky lg:top-[76px] flex flex-col gap-3';
+          rightCol.className = 'hidden lg:col-span-4 flex-col gap-3.5';
+        }
+      }
+
+      function setupDropzone(zoneEl, inputEl, onFiles) {
+        zoneEl.addEventListener('click', () => inputEl.click());
+        inputEl.addEventListener('change', e => {
+          if (e.target.files?.length) onFiles(Array.from(e.target.files));
+          e.target.value = '';
+        });
+        zoneEl.addEventListener('dragover', e => {
+          e.preventDefault();
+          zoneEl.classList.add('dropzone-hover');
+        });
+        zoneEl.addEventListener('dragleave', () => zoneEl.classList.remove('dropzone-hover'));
+        zoneEl.addEventListener('drop', e => {
+          e.preventDefault();
+          zoneEl.classList.remove('dropzone-hover');
+          if (e.dataTransfer?.files?.length) onFiles(Array.from(e.dataTransfer.files));
+        });
+      }
+
+      function init() {
+        document.querySelectorAll('.tool-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchToolTab(btn.dataset.tooltab));
+        });
+        switchToolTab('manga');
+
+        // E-Ink Paper / Inverted Night Mode Toggle
+        document.getElementById('btnThemeToggle').addEventListener('click', () => {
+          document.documentElement.classList.toggle('dark');
+        });
+
+        // Warm Frontlight Paper Tint Toggle
+        document.getElementById('btnWarmToggle').addEventListener('click', () => {
+          const isWarm = document.documentElement.classList.toggle('warm');
+          if (isWarm) document.documentElement.classList.remove('dark');
+          document.getElementById('btnWarmToggle').className = isWarm
+            ? 'px-2.5 py-1.5 rounded-md text-xs font-mono font-bold eink-btn-ink flex items-center gap-1.5'
+            : 'px-2.5 py-1.5 rounded-md text-xs font-mono font-semibold eink-btn flex items-center gap-1.5';
+        });
+
+        // Full E-Ink Refresh Button
+        document.getElementById('btnFullRefresh').addEventListener('click', () => {
+          triggerRefreshFlash();
+          showToast('E-Ink screen waveform refreshed', 'info');
+        });
+
+        // Device Preset Selector
+        document.querySelectorAll('.device-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.preset;
+            state.presetKey = key;
+            if (key !== 'custom') {
+              state.targetW = parseInt(btn.dataset.w, 10);
+              state.targetH = parseInt(btn.dataset.h, 10);
+              state.project.width = state.targetW;
+              state.project.height = state.targetH;
+            }
+            refreshAllUI();
+          });
+        });
+
+        document.getElementById('btnSetCustomRes').addEventListener('click', () => {
+          const w = Math.max(64, Math.min(3000, parseInt(document.getElementById('inputCustomW').value, 10) || 528));
+          const h = Math.max(64, Math.min(3000, parseInt(document.getElementById('inputCustomH').value, 10) || 792));
+          state.targetW = w;
+          state.targetH = h;
+          state.project.width = w;
+          state.project.height = h;
+          refreshAllUI();
+        });
+
+        // Manga Settings Buttons (Monochrome Inverted Active Pill)
+        const syncMoptBtns = () => {
+          document.querySelectorAll('.mopt-btn').forEach(b => {
+            const active = state.mangaOpts[b.dataset.mopt] === b.dataset.mval;
+            b.className = active
+              ? 'mopt-btn py-1.5 px-1.5 rounded-md text-xs font-mono font-bold border eink-btn-ink'
+              : 'mopt-btn py-1.5 px-1.5 rounded-md text-xs font-mono font-bold border eink-btn';
+          });
+        };
+        document.querySelectorAll('.mopt-btn').forEach(b => {
+          b.addEventListener('click', () => {
+            state.mangaOpts[b.dataset.mopt] = b.dataset.mval;
+            syncMoptBtns();
+          });
+        });
+        syncMoptBtns();
+
+        document.getElementById('chkFlipClockwise').onchange = e => (state.mangaOpts.flipClockwise = e.target.checked);
+        document.getElementById('chkKeepCoverPortrait').onchange = e => (state.mangaOpts.keepCoverPortrait = e.target.checked);
+        document.getElementById('chkMangaTwoBit').onchange = e => (state.mangaOpts.twoBitXtch = e.target.checked);
+        document.getElementById('chkSplitRtl').onchange = e => (state.mangaOpts.splitRtl = e.target.checked);
+        document.getElementById('selMangaDither').onchange = e => (state.mangaOpts.dithering = e.target.value);
+        document.getElementById('chkAutoTrim').onchange = e => (state.mangaOpts.autoTrim = e.target.checked);
+        document.getElementById('chkInvertColors').onchange = e => (state.mangaOpts.invertColors = e.target.checked);
+
+        document.getElementById('rngContrast').oninput = e => {
+          state.mangaOpts.contrast = Number(e.target.value);
+          document.getElementById('lblContrast').textContent = e.target.value;
+        };
+        document.getElementById('rngBrightness').oninput = e => {
+          state.mangaOpts.brightness = Number(e.target.value);
+          document.getElementById('lblBrightness').textContent = e.target.value;
+        };
+        document.getElementById('rngGamma').oninput = e => {
+          state.mangaOpts.gamma = Number(e.target.value);
+          document.getElementById('lblGamma').textContent = Number(e.target.value).toFixed(2);
+        };
+        document.getElementById('rngThreshold').oninput = e => {
+          state.mangaOpts.threshold = Number(e.target.value);
+          document.getElementById('lblThreshold').textContent = e.target.value;
+        };
+
+        // Dropzone 1: Manga
+        setupDropzone(
+          document.getElementById('dropzoneManga'),
+          document.getElementById('inputMangaFiles'),
+          (files) => {
+            if (files.length === 1 && isXtcFilename(files[0].name)) {
+              openXtcBinaryFile(files[0]);
+              return;
+            }
+            state.stagedMangaFiles = files;
+            const st = document.getElementById('mangaFilesStatus');
+            st.classList.remove('hidden');
+            st.textContent = `Staged ${files.length} file(s): ${files[0].name}${files.length > 1 ? ` +${files.length - 1} more` : ''}`;
+          }
+        );
+        document.getElementById('btnConvertManga').addEventListener('click', convertMangaBatch);
+
+        // Dropzone 2: Docs
+        setupDropzone(
+          document.getElementById('dropzoneDocs'),
+          document.getElementById('inputDocFile'),
+          (files) => {
+            if (isXtcFilename(files[0].name)) {
+              openXtcBinaryFile(files[0]);
+              return;
+            }
+            state.stagedDocFile = files[0];
+            const st = document.getElementById('docFileStatus');
+            st.classList.remove('hidden');
+            st.textContent = `Ready: ${files[0].name} (${formatSize(files[0].size)})`;
+          }
+        );
+        document.getElementById('btnConvertDoc').addEventListener('click', convertDocFile);
+
+        // Merge & Split Events
+        document.getElementById('inputMergeFiles').addEventListener('change', async e => {
+          for (const f of Array.from(e.target.files || [])) {
+            try {
+              const parsed = XTCBinary.parseBinary(await f.arrayBuffer(), f.name);
+              state.mergeQueue.push(parsed);
+            } catch (err) {
+              showToast(`Skipped ${f.name}: ${err.message}`, 'error');
+            }
+          }
+          e.target.value = '';
+          renderMergeList();
+        });
+
+        function buildMergedProject() {
+          if (state.mergeQueue.length < 2) {
+            showToast('Queue at least 2 .xtc/.xtch files to merge.', 'warn');
+            return null;
+          }
+          const first = state.mergeQueue[0];
+          const mergedPages = [];
+          const mergedChapters = [];
+          let offset = 0;
+          for (const item of state.mergeQueue) {
+            mergedPages.push(...item.pages);
+            if (item.chapters.length > 0) {
+              item.chapters.forEach(c => {
+                mergedChapters.push({
+                  id: uid('ch'),
+                  title: c.title,
+                  startPage: c.startPage + offset,
+                  endPage: c.endPage + offset
+                });
+              });
+            } else {
+              mergedChapters.push({
+                id: uid('ch'),
+                title: item.fileName.replace(/\.(xtc|xtch|bin)$/i, ''),
+                startPage: offset + 1,
+                endPage: offset + item.pages.length
+              });
+            }
+            offset += item.pages.length;
+          }
+          const isAnyXTCH = state.mergeQueue.some(q => q.isXTCH);
+          const ext = isAnyXTCH ? 'xtch' : 'xtc';
+          const baseName = first.fileName.replace(/\.(xtc|xtch|bin)$/i, '');
+          const mergedProject = {
+            ...first,
+            isXTCH: isAnyXTCH,
+            isOpenedXtc: true,
+            fileName: `merged_${baseName}.${ext}`,
+            currentPage: 1,
+            metadata: {
+              ...first.metadata,
+              title: first.metadata?.title ? `${first.metadata.title} (Merged)` : `merged_${baseName}`,
+              coverPage: 1
+            },
+            pages: mergedPages,
+            chapters: mergedChapters,
+            diagnostics: null
+          };
+          const serialized = XTCBinary.serializeProject(mergedProject);
+          const parsedMerged = XTCBinary.parseBinary(serialized.buffer, mergedProject.fileName);
+          parsedMerged.isOpenedXtc = true;
+          state.project = parsedMerged;
+          return { parsedMerged, serialized };
+        }
+
+        document.getElementById('btnMergeFiles').addEventListener('click', () => {
+          try {
+            const res = buildMergedProject();
+            if (!res) return;
+            switchToolTab(state.activeToolTab);
+            refreshAllUI();
+            triggerRefreshFlash();
+            showToast(`Merged ${state.mergeQueue.length} files (${res.parsedMerged.pages.length} pages) into workspace!`, 'success');
+          } catch (err) {
+            showToast(`Merge Error: ${err.message}`, 'error');
+          }
+        });
+
+        document.getElementById('btnMergeAndExport').addEventListener('click', () => {
+          try {
+            const res = buildMergedProject();
+            if (!res) return;
+            switchToolTab(state.activeToolTab);
+            refreshAllUI();
+            downloadBlob(new Blob([res.serialized], { type: 'application/octet-stream' }), res.parsedMerged.fileName);
+            showToast(`Merged & exported ${res.parsedMerged.fileName} (${formatSize(res.serialized.length)})!`, 'success');
+          } catch (err) {
+            showToast(`Merge & Export Error: ${err.message}`, 'error');
+          }
+        });
+
+        document.getElementById('btnSplitRange').addEventListener('click', () => {
+          const proj = state.project;
+          if (proj.pages.length === 0) return;
+          const s = Math.max(1, Math.min(proj.pages.length, parseInt(document.getElementById('inpSplitStart').value, 10) || 1));
+          const e = Math.max(s, Math.min(proj.pages.length, parseInt(document.getElementById('inpSplitEnd').value, 10) || s));
+          const subPages = proj.pages.slice(s - 1, e);
+          const subChapters = proj.chapters
+            .filter(c => c.endPage >= s && c.startPage <= e)
+            .map(c => ({
+              id: uid('ch'),
+              title: c.title,
+              startPage: Math.max(1, c.startPage - s + 1),
+              endPage: Math.min(subPages.length, c.endPage - s + 1)
+            }));
+          const bin = XTCBinary.serializeProject({
+            ...proj,
+            currentPage: 1,
+            pages: subPages,
+            chapters: subChapters,
+            metadata: { ...proj.metadata, coverPage: 1 }
+          });
+          const ext = proj.isXTCH ? 'xtch' : 'xtc';
+          downloadBlob(new Blob([bin]), `split_p${s}-${e}.${ext}`);
+          showToast(`Exported pages ${s}–${e}!`, 'success');
+        });
+
+        document.getElementById('btnSplitChaptersZip').addEventListener('click', async () => {
+          const proj = state.project;
+          if (proj.pages.length === 0 || proj.chapters.length === 0) {
+            showToast('Need pages and chapters to split by chapters.', 'warn');
+            return;
+          }
+          if (!window.JSZip) return;
+          const zip = new window.JSZip();
+          const ext = proj.isXTCH ? 'xtch' : 'xtc';
+          proj.chapters.forEach((ch, i) => {
+            const s = Math.max(1, Math.min(proj.pages.length, ch.startPage));
+            const e = Math.max(s, Math.min(proj.pages.length, ch.endPage));
+            const subPages = proj.pages.slice(s - 1, e);
+            if (!subPages.length) return;
+            const bin = XTCBinary.serializeProject({
+              ...proj,
+              currentPage: 1,
+              pages: subPages,
+              chapters: [{ id: uid('ch'), title: ch.title, startPage: 1, endPage: subPages.length }],
+              metadata: { ...proj.metadata, title: ch.title, coverPage: 1 }
+            });
+            const safe = ch.title.replace(/[^a-z0-9_\-\s]/gi, '').trim().replace(/\s+/g, '_') || `ch_${i + 1}`;
+            zip.file(`${String(i + 1).padStart(2, '0')}_${safe}.${ext}`, bin);
+          });
+          const blob = await zip.generateAsync({ type: 'blob' });
+          downloadBlob(blob, `${proj.fileName.replace(/\.(xtc|xtch|bin)$/i, '')}_chapters.zip`);
+          showToast('Exported chapters ZIP!', 'success');
+        });
+
+        // Dropzone 4: Inspect XTC
+        setupDropzone(
+          document.getElementById('dropzoneInspectXtc'),
+          document.getElementById('inputInspectXtc'),
+          (files) => openXtcBinaryFile(files[0])
+        );
+
+        // Simulator Controls
+        document.getElementById('btnZoomToggle').addEventListener('click', () => {
+          state.zoom100 = !state.zoom100;
+          document.getElementById('btnZoomToggle').textContent = state.zoom100 ? 'Zoom: 100%' : 'Zoom: Fit';
+          renderSimulator(false);
+        });
+
+        document.getElementById('btnXthSwapHelper').addEventListener('click', () => {
+          state.xthSwapBitOrder = !state.xthSwapBitOrder;
+          document.getElementById('btnXthSwapHelper').textContent = state.xthSwapBitOrder
+            ? 'XTH: Swapped'
+            : 'XTH: Std';
+          renderSimulator(false);
+        });
+
+        document.getElementById('btnNavFirst').onclick = () => jumpToPage(1, true);
+        document.getElementById('btnNavPrev').onclick = () => jumpToPage(state.project.currentPage - 1, true);
+        document.getElementById('btnNavNext').onclick = () => jumpToPage(state.project.currentPage + 1, true);
+        document.getElementById('btnNavLast').onclick = () => jumpToPage(state.project.pages.length, true);
+        document.getElementById('inpNavPage').onchange = e => jumpToPage(e.target.value, true);
+
+        document.getElementById('btnUseCurrentAsCover').addEventListener('click', () => {
+          if (state.project.pages.length === 0) return;
+          const pg = state.project.pages[state.project.currentPage - 1];
+          const c = XTCBinary.getPageCanvas(pg);
+          if (c) {
+            state.stagedCoverRawCanvas = cloneCanvas(c);
+            renderCoverManager();
+            showToast(`Staged Page ${state.project.currentPage} in Cover Manager`, 'info');
+          }
+        });
+
+        // Touch swipe & keyboard navigation
+        let touchX = null;
+        const simVp = document.getElementById('simViewport');
+        simVp.addEventListener('touchstart', e => { touchX = e.changedTouches[0]?.clientX ?? null; }, { passive: true });
+        simVp.addEventListener('touchend', e => {
+          if (touchX === null) return;
+          const dx = (e.changedTouches[0]?.clientX ?? touchX) - touchX;
+          if (Math.abs(dx) > 40) jumpToPage(state.project.currentPage + (dx < 0 ? 1 : -1), true);
+          touchX = null;
+        }, { passive: true });
+
+        document.addEventListener('keydown', e => {
+          const tag = document.activeElement?.tagName;
+          if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+          if (e.key === 'ArrowRight') jumpToPage(state.project.currentPage + 1, true);
+          else if (e.key === 'ArrowLeft') jumpToPage(state.project.currentPage - 1, true);
+        });
+
+        // Right Column 1: Cover Manager
+        document.getElementById('inputCoverUpload').addEventListener('change', async e => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          try {
+            state.stagedCoverRawCanvas = await loadBlobAsCanvas(f);
+            renderCoverManager();
+            showToast('Cover image staged. Click Prepend or Replace.', 'info');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+          e.target.value = '';
+        });
+
+        document.getElementById('btnStageCurrentForCover').addEventListener('click', () => {
+          if (state.project.pages.length === 0) return;
+          const pg = state.project.pages[state.project.currentPage - 1];
+          const c = XTCBinary.getPageCanvas(pg);
+          if (c) {
+            state.stagedCoverRawCanvas = cloneCanvas(c);
+            renderCoverManager();
+          }
+        });
+
+        document.getElementById('selCoverFitMode').addEventListener('change', renderCoverManager);
+        document.getElementById('btnCoverPrepend').addEventListener('click', () => commitCover('prepend'));
+        document.getElementById('btnCoverReplace').addEventListener('click', () => commitCover('replace'));
+        document.getElementById('btnCoverRemove').addEventListener('click', () => {
+          if (state.project.pages.length === 0) return;
+          removePageAt(0);
+        });
+
+        // Right Column 2: Chapter Manager
+        document.getElementById('btnChapAddCurrent').addEventListener('click', () => {
+          const curr = state.project.currentPage || 1;
+          const maxP = Math.max(1, state.project.pages.length);
+          const num = state.project.chapters.length + 1;
+          state.project.chapters.push({
+            id: uid('ch'),
+            title: `Chapter ${num}`,
+            startPage: curr,
+            endPage: maxP
+          });
+          refreshAllUI();
+        });
+
+        document.getElementById('btnChapAddCustom').addEventListener('click', () => {
+          const maxP = Math.max(1, state.project.pages.length);
+          const num = state.project.chapters.length + 1;
+          state.project.chapters.push({
+            id: uid('ch'),
+            title: `Chapter ${num}`,
+            startPage: 1,
+            endPage: maxP
+          });
+          refreshAllUI();
+        });
+
+        document.getElementById('btnChapSort').addEventListener('click', () => {
+          state.project.chapters.sort((a, b) => a.startPage - b.startPage);
+          refreshAllUI();
+        });
+
+        document.getElementById('btnChapAutoEnd').addEventListener('click', () => {
+          const chs = state.project.chapters;
+          const total = Math.max(1, state.project.pages.length);
+          for (let i = 0; i < chs.length; i++) {
+            chs[i].endPage = i < chs.length - 1
+              ? Math.max(chs[i].startPage, chs[i + 1].startPage - 1)
+              : Math.max(chs[i].startPage, total);
+          }
+          refreshAllUI();
+          showToast('Auto-filled chapter end pages!', 'success');
+        });
+
+        document.getElementById('btnChapClearAll').addEventListener('click', () => {
+          if (state.project.chapters.length > 0) {
+            document.getElementById('chapClearConfirm').classList.remove('hidden');
+          }
+        });
+        document.getElementById('btnChapClearNo').addEventListener('click', () => {
+          document.getElementById('chapClearConfirm').classList.add('hidden');
+        });
+        document.getElementById('btnChapClearYes').addEventListener('click', () => {
+          state.project.chapters = [];
+          document.getElementById('chapClearConfirm').classList.add('hidden');
+          refreshAllUI();
+        });
+
+        // Right Column 3: Metadata Editor
+        document.getElementById('inpMetaTitle').addEventListener('input', e => {
+          state.project.metadata.title = e.target.value;
+          syncMetadataEditor();
+        });
+        document.getElementById('inpMetaAuthor').addEventListener('input', e => {
+          state.project.metadata.author = e.target.value;
+          syncMetadataEditor();
+        });
+        document.getElementById('inpMetaPublisher').addEventListener('input', e => {
+          state.project.metadata.publisher = e.target.value;
+          syncMetadataEditor();
+        });
+        document.getElementById('inpMetaLang').addEventListener('input', e => {
+          state.project.metadata.language = e.target.value;
+          syncMetadataEditor();
+        });
+        document.getElementById('selMetaDir').addEventListener('change', e => {
+          state.project.readDirection = parseInt(e.target.value, 10) || 0;
+        });
+        document.getElementById('inpMetaCoverIdx').addEventListener('input', e => {
+          const val = parseInt(e.target.value, 10);
+          state.project.metadata.coverPage = !val || val <= 0 ? 0 : val;
+          renderCoverManager();
+        });
+        document.getElementById('inpMetaCreated').addEventListener('change', e => {
+          const ms = Date.parse(e.target.value);
+          if (!Number.isNaN(ms)) state.project.metadata.createTime = Math.floor(ms / 1000);
+        });
+        document.getElementById('btnMetaNow').addEventListener('click', () => {
+          state.project.metadata.createTime = Math.floor(Date.now() / 1000);
+          syncMetadataEditor();
+        });
+
+        // Export .XTC / .XTCH Primary CTA
+        document.getElementById('btnExportPrimary').addEventListener('click', () => {
+          try {
+            const bytes = XTCBinary.serializeProject(state.project);
+            const ext = state.project.isXTCH ? 'xtch' : 'xtc';
+            const cleanName =
+              (state.project.metadata.title || state.project.fileName || 'book')
+                .replace(/\.(xtc|xtch|bin)$/i, '')
+                .replace(/[^a-z0-9_\-\s]/gi, '')
+                .trim()
+                .replace(/\s+/g, '_') || 'xteerminal_export';
+            downloadBlob(new Blob([bytes], { type: 'application/octet-stream' }), `${cleanName}.${ext}`);
+            showToast(`Exported ${cleanName}.${ext} (${formatSize(bytes.length)})`, 'success');
+          } catch (err) {
+            showToast(`Export Error: ${err.message}`, 'error');
+          }
+        });
+
+        refreshAllUI();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
